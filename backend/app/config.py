@@ -233,6 +233,64 @@ def get_bilstm_risk_policy_path() -> Optional[str]:
     return str(default)
 
 
+def get_confirmation_satellite_radius_km() -> float:
+    """Spatial relevance radius for satellite corroboration (km).
+
+    A FIRMS/VIIRS hotspot only counts toward fire confirmation when it lies
+    within this distance of the reported event location. Configurable via
+    CONFIRMATION_SATELLITE_RADIUS_KM. Reuses the same geographic primitives as
+    the citizen-report FIRMS evidence radius; hotspots beyond it are recorded
+    but never treated as corroboration.
+    """
+    raw = (os.getenv("CONFIRMATION_SATELLITE_RADIUS_KM") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if value > 0:
+            return value
+    return 25.0
+
+
+def get_confirmation_freshness_hours() -> float:
+    """Freshness window (hours) for a satellite hotspot to corroborate a report.
+
+    A hotspot observed within this window of the event time is treated as a
+    current observation. Older hotspots are still recorded but are explicitly
+    age-capped (see get_confirmation_satellite_max_age_hours) and never give
+    full current-fire corroboration. Configurable via
+    CONFIRMATION_FRESHNESS_HOURS.
+    """
+    raw = (os.getenv("CONFIRMATION_FRESHNESS_HOURS") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if value > 0:
+            return value
+    return 6.0
+
+
+def get_confirmation_satellite_max_age_hours() -> float:
+    """Ceiling age (hours) after which a hotspot is no longer relevant at all.
+
+    Hotspots older than this are recorded in the evidence trail but are
+    excluded from the corroboration logic entirely. Configurable via
+    CONFIRMATION_SATELLITE_MAX_AGE_HOURS.
+    """
+    raw = (os.getenv("CONFIRMATION_SATELLITE_MAX_AGE_HOURS") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if value > 0:
+            return value
+    return 48.0
+
+
 def ethereum_dry_run_enabled() -> bool:
     """Fail-safe Ethereum broadcast gate (Step 14.8.2).
 
