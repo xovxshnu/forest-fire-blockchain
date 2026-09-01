@@ -1,0 +1,135 @@
+/* Leaflet needs its own stylesheet loaded once, globally */
+@import 'leaflet/dist/leaflet.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #F4FBF5;
+    color: #1F2937;
+    @apply font-body antialiased min-h-screen tracking-normal;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    color: #1F2937;
+    @apply font-display tracking-tight;
+  }
+  ::selection {
+    background-color: #DCFCE7;
+    color: #14532D;
+  }
+}
+
+@layer components {
+  .cmd-card {
+    @apply bg-white border border-forest-border rounded-xl shadow-sm transition-all duration-200 hover:shadow-md;
+  }
+  
+  .cmd-badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide uppercase;
+  }
+
+  .cmd-button-primary {
+    @apply bg-forest-primary text-white hover:bg-forest-dark font-medium px-4 py-2 rounded-lg transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-forest-primary focus:ring-offset-2;
+  }
+
+  .cmd-button-secondary {
+    @apply bg-white border border-forest-border text-forest-text hover:bg-forest-bg font-medium px-4 py-2 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-forest-primary;
+  }
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F4FBF5;
+}
+::-webkit-scrollbar-thumb {
+  background: #D1D5DB;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9CA3AF;
+}
+
+/* Custom Leaflet risk markers (divIcon) — colored dot, optional pulse ring */
+.fire-dot {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15), 0 1px 4px rgba(0, 0, 0, 0.45);
+  background: var(--fire, #9CA3AF);
+}
+.fire-dot--pulse {
+  animation: fire-pulse 1.8s ease-out infinite;
+}
+@keyframes fire-pulse {
+  0%   { box-shadow: 0 0 0 0 var(--fire), 0 0 0 1px rgba(0, 0, 0, 0.15), 0 1px 4px rgba(0, 0, 0, 0.45); }
+  70%  { box-shadow: 0 0 0 12px rgba(0, 0, 0, 0), 0 0 0 1px rgba(0, 0, 0, 0.15), 0 1px 4px rgba(0, 0, 0, 0.45); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 1px rgba(255, 255, 255, 0), 0 1px 4px rgba(0, 0, 0, 0.45); }
+}
+
+/* Incident markers (divIcon) — diamond shape, visually distinct from the flat
+   fire circles and the forest risk dots. The color encodes operational
+   priority; position always comes from the backend incident record. */
+.incident-diamond {
+  display: block;
+  width: 16px;
+  height: 16px;
+  transform: rotate(45deg);
+  border: 3px solid #ffffff;
+  border-radius: 3px;
+  background: var(--incident, #EA580C);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.incident-diamond--pulse {
+  animation: incident-pulse 1.6s ease-out infinite;
+}
+@keyframes incident-pulse {
+  0%   { box-shadow: 0 0 0 0 var(--incident), 0 0 0 1px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.45); }
+  70%  { box-shadow: 0 0 0 11px rgba(0, 0, 0, 0), 0 0 0 1px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.45); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 1px rgba(255, 255, 255, 0), 0 2px 6px rgba(0, 0, 0, 0.45); }
+}
+
+/* Citizen report markers (divIcon) — teal square pins so reports can never be
+   confused with fire dots, incident diamonds, or forest risk markers. The
+   pulse ring only ever appears for NEW (unanalyzed) reports. Position always
+   comes from the real GPS recorded with the report. */
+.citizen-report-pin {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 3px solid #ffffff;
+  background: var(--citizen, #0F766E);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.citizen-report-pin--pulse {
+  animation: citizen-pulse 1.6s ease-out infinite;
+}
+@keyframes citizen-pulse {
+  0%   { box-shadow: 0 0 0 0 var(--citizen, #0F766E), 0 0 0 1px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.45); }
+  70%  { box-shadow: 0 0 0 11px rgba(0, 0, 0, 0), 0 0 0 1px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.45); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 1px rgba(255, 255, 255, 0), 0 2px 6px rgba(0, 0, 0, 0.45); }
+}
+
+/* Leaflet tooltip styling to match the forest theme */
+.leaflet-tooltip.forest-tooltip {
+  background: #ffffff;
+  border: 1px solid #D1D5DB;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  color: #1F2937;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+}
+.leaflet-tooltip.forest-tooltip::before {
+  border-top-color: #D1D5DB;
+}
+

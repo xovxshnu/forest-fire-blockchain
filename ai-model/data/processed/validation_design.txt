@@ -1,0 +1,16 @@
+Validation Design for Algerian Forest Fires Dataset
+
+1. Dataset size: 244 records.
+2. Target distribution (classes): fire (138), not fire (106).
+3. Feature Set A: day, month, temperature, humidity, wind_speed, rain.
+4. Feature Set B: Set A + ffmc, dmc, dc, isi, bui.
+5. Region handling:
+    Approach 1 (Exclude region): Generalizes better, but loses geographic context.
+    Approach 2 (Include region): Captures geographic variation, but risk of confounding.
+    Recommendation: Approach 1 as baseline, compare with Approach 2.
+6. Correlation findings: High correlation between indices (DMC, DC, BUI, FWI, ISI). Need careful feature selection to avoid multicollinearity. Year feature appears constant.
+7. Experiment 1 design: Stratified Random Split (80/20).
+8. Experiment 2 design: Stratified 5-Fold Cross-Validation.
+9. Experiment 3 design: Region Holdout (Bejaia vs Sidi-Bel Abbes).
+10. Random accuracy: Due to small size (244), random split may be unstable.
+11. Leakage prevention: Strictly separate train/test before any preprocessing (scaling, encoding).

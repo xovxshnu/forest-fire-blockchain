@@ -1,0 +1,11 @@
+Model Selection Report
+1. Dataset limitations: Small dataset (244 records), geographically restricted (Algeria 2012).
+2. Baseline CV summary: Random Forest and Gradient Boosting both performed with F1-scores > 0.97 on Feature Set B.
+3. Repeated validation results: Random Forest showed slightly higher F1-mean (0.981) and lower variability (std 0.015) compared to Gradient Boosting.
+4. Region holdout results: Both models showed robust geographic generalization (F1 > 0.96 across regions).
+5. Feature importance findings: ISI and FFMC were consistently high-importance features.
+6. Error analysis: Errors are infrequent but appear to occur near decision boundaries of high humidity/lower wind speeds.
+7. Random Forest vs Gradient Boosting comparison: Random Forest is slightly more stable in repeated CV and achieves higher F1.
+8. Final recommended model: Random Forest.
+9. Reasons for the recommendation: High performance, excellent stability, robust generalization, and slightly superior CV metrics.
+10. Limitations for real-world deployment: Prototype based on small, historical dataset. Does not account for climate change or different vegetation types. Requires rigorous real-time validation.

@@ -1,0 +1,26 @@
+Baseline Training Report
+Dataset size: 244 records.
+Target distribution: fire (138), not fire (106).
+Feature Set A: day, month, temperature, humidity, wind_speed, rain.
+Feature Set B: Set A + ffmc, dmc, dc, isi, bui.
+Models tested: Logistic Regression, Random Forest, Gradient Boosting.
+Package versions: scikit-learn (1.9.0), pandas (3.0.5), numpy (2.5.2).
+Random state: 42.
+CV configuration: Stratified 5-Fold.
+
+Cross-validation results:
+(See baseline_results.csv)
+
+Holdout test results (Gradient Boosting + Set B):
+Accuracy: 0.959
+Precision: 0.933
+Recall: 1.0
+F1-score: 0.966
+ROC-AUC: 0.952
+
+Confusion matrix:
+ [[19  2]
+ [ 0 28]]
+
+Observations:
+Feature Set B significantly outperforms Feature Set A across all models, confirming that the fire-weather indices (FFMC, DMC, DC, ISI, BUI) provide crucial information for prediction. The Random Forest model shows the highest CV performance in Set B. Holdout results confirm strong generalization with 100% recall for fire detection (crucial for prevention).

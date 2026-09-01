@@ -1,0 +1,35 @@
+{
+  "model_name": "forest_fire_random_forest",
+  "model_type": "classification",
+  "algorithm": "RandomForestClassifier",
+  "feature_names": [
+    "day",
+    "month",
+    "temperature",
+    "humidity",
+    "wind_speed",
+    "rain",
+    "ffmc",
+    "dmc",
+    "dc",
+    "isi",
+    "bui"
+  ],
+  "target_column": "classes",
+  "positive_class": "fire",
+  "target_encoding": {
+    "not fire": 0,
+    "fire": 1
+  },
+  "random_state": 42,
+  "training_dataset": "algerian_forest_fires_clean.csv",
+  "dataset_size": 244,
+  "class_distribution": {
+    "fire": 138,
+    "not fire": 106
+  },
+  "training_date": "2026-08-26",
+  "scikit_learn_version": "1.9.0",
+  "python_version": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "evaluation_summary": "Final full-data model trained after robust baseline evaluation. CV F1 ~0.98."
+}

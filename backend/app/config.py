@@ -1,0 +1,185 @@
+"""Application configuration (environment-driven).
+
+Project convention: runtime configuration is read from environment
+variables loaded from backend/.env via python-dotenv (same mechanism as
+app/db.py). No secrets are ever hardcoded or exported anywhere.
+"""
+import os
+from typing import Optional
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# Official NASA LANCE FIRMS Area API base — verified against
+# https://firms.modaps.eosdis.nasa.gov/api/area/ (API v4, JSON format).
+DEFAULT_FIRMS_BASE_URL = "https://firms.modaps.eosdis.nasa.gov/api/area"
+
+# Spatial correlation proximity radius (fire → forest, in km). Configurable
+# via FIRE_FOREST_CORRELATION_RADIUS_KM; a fire beyond this radius from every
+# forest zone is classified OUTSIDE_PROXIMITY (not a forest-adjacent event).
+DEFAULT_FIRE_FOREST_CORRELATION_RADIUS_KM = 25.0
+
+# Incident → emergency resource search radius (km). Configurable via
+# INCIDENT_RESOURCE_RADIUS_KM; surfaced as proximityRadiusKm in responses.
+DEFAULT_INCIDENT_RESOURCE_RADIUS_KM = 25.0
+
+# Citizen fire report image uploads (Phase 5 Step 14.7.1). Local development
+# storage under backend/uploads/citizen_reports — no external service. Only
+# jpg/png/webp are accepted and only sizes up to CITIZEN_REPORT_IMAGE_MAX_BYTES.
+DEFAULT_CITIZEN_REPORT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
+_DEFAULT_CITIZEN_REPORT_UPLOAD_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "uploads",
+    "citizen_reports",
+)
+
+
+def get_incident_resource_radius_km() -> float:
+    """Proximity threshold for incident → resource search (km)."""
+    raw = (os.getenv("INCIDENT_RESOURCE_RADIUS_KM") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if value > 0:
+            return value
+    return DEFAULT_INCIDENT_RESOURCE_RADIUS_KM
+
+
+def get_citizen_report_image_max_bytes() -> int:
+    """Maximum accepted citizen-report image size in bytes."""
+    raw = (os.getenv("CITIZEN_REPORT_IMAGE_MAX_BYTES") or "").strip()
+    if raw:
+        try:
+            value = int(raw)
+        except ValueError:
+            value = 0
+        if value > 0:
+            return value
+    return DEFAULT_CITIZEN_REPORT_IMAGE_MAX_BYTES
+
+
+def get_citizen_firms_evidence_radius_km() -> float:
+    """Proximity threshold for NASA FIRMS evidence around a citizen report (km).
+
+    Persisted detections within this radius of the real report GPS are treated
+    as satellite corroboration. Absence of detections is honest evidence
+    absence — never a claim that no fire exists. Configurable via
+    CITIZEN_FIRMS_EVIDENCE_RADIUS_KM.
+    """
+    raw = (os.getenv("CITIZEN_FIRMS_EVIDENCE_RADIUS_KM") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if value > 0:
+            return value
+    return 25.0
+
+
+def get_citizen_report_upload_dir() -> str:
+    """Directory for locally stored citizen-report images (created on demand).
+
+    Overridable via CITIZEN_REPORT_UPLOAD_DIR. Production MUST point this at a
+    persistent volume; ephemeral disks lose uploaded photos on restart.
+    The stored image reference is always the public API route, never this path.
+    """
+    return (os.getenv("CITIZEN_REPORT_UPLOAD_DIR") or "").strip() or _DEFAULT_CITIZEN_REPORT_UPLOAD_DIR
+
+
+def get_corroboration_radius_km() -> float:
+    """Radius (km) for finding corroborating citizen reports near a report."""
+    raw = (os.getenv("CORROBORATION_RADIUS_KM") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if value > 0:
+            return value
+    return 5.0
+
+
+def get_corroboration_time_window_minutes() -> float:
+    """Time window (minutes) for corroborating citizen reports."""
+    raw = (os.getenv("CORROBORATION_TIME_WINDOW_MINUTES") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if value > 0:
+            return value
+    return 30.0
+
+
+def get_fire_forest_correlation_radius_km() -> float:
+    """Proximity threshold for fire→forest spatial correlation (km)."""
+    raw = (os.getenv("FIRE_FOREST_CORRELATION_RADIUS_KM") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if value > 0:
+            return value
+    return DEFAULT_FIRE_FOREST_CORRELATION_RADIUS_KM
+
+
+def get_firms_api_key() -> Optional[str]:
+    """Return the FIRMS API key from the environment, or None if unset.
+
+    The key is read lazily (not cached or logged). Never expose it outside
+    the backend process.
+    """
+    key = os.getenv("FIRMS_API_KEY")
+    if not key or not key.strip():
+        return None
+    return key.strip()
+
+
+def get_firms_base_url() -> str:
+    """Return the configured FIRMS base URL, defaulting to the official NASA
+    endpoint when FIRMS_BASE_URL is not set."""
+    url = (os.getenv("FIRMS_BASE_URL") or "").strip().rstrip("/")
+    return url or DEFAULT_FIRMS_BASE_URL
+
+
+def firms_configured() -> bool:
+    """True when a FIRMS API key is available in the environment."""
+    return get_firms_api_key() is not None
+
+
+def get_image_verification_model_name() -> Optional[str]:
+    """Return the configured image verification model name, or None."""
+    key = os.getenv("AI_IMAGE_VERIFICATION_MODEL")
+    if not key or not key.strip():
+        return None
+    return key.strip()
+
+
+def ethereum_dry_run_enabled() -> bool:
+    """Fail-safe Ethereum broadcast gate (Step 14.8.2).
+
+    Production safety rule: broadcasting is OFF unless the environment
+    explicitly enables it. Only the literal value `0` switches dry-run off
+    (i.e. permits real transaction broadcasting). Missing, empty, or any
+    other value — including `1`, `true`, `yes`, garbage — means DRY-RUN ON
+    and the application must NEVER sign or broadcast a transaction.
+
+    Returns:
+        True  → dry-run ON (default; no broadcast, ever)
+        False → live broadcasting explicitly enabled (ETHEREUM_DRY_RUN=0)
+    """
+    raw = (os.getenv("ETHEREUM_DRY_RUN") or "").strip()
+    return raw != "0"
+
+
+def ethereum_broadcast_enabled() -> bool:
+    """True only when real Ethereum broadcasting is explicitly enabled."""
+    if not ethereum_dry_run_enabled():
+        return True
+    return False

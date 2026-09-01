@@ -1,0 +1,13 @@
+fastapi>=0.100.0
+python-multipart>=0.0.20
+uvicorn>=0.20.0
+pydantic>=2.0.0
+motor>=3.0.0
+pymongo>=4.0.0
+python-dotenv>=1.0.0
+pandas
+joblib
+scikit-learn
+# Ethereum broadcast integration (validated version pinned; do not change)
+web3==7.16.0
+

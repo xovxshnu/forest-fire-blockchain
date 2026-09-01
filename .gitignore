@@ -1,0 +1,49 @@
+# ~~~~~~~~~~ Environment & secrets ~~~~~~~~~~
+# Never commit real credentials. .env.example files ARE tracked.
+.env
+.env.*
+!.env.example
+
+# ~~~~~~~~~~ Node ~~~~~~~~~~
+node_modules/
+dist/
+build/
+.vite/
+
+# ~~~~~~~~~~ Python ~~~~~~~~~~
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+venv.bak/
+.mypy_cache/
+
+# ~~~~~~~~~~ Logs & temp ~~~~~~~~~~
+*.log
+npm-debug.log*
+yarn-error.log*
+tmp/
+*.tmp
+
+# ~~~~~~~~~~ OS / editor ~~~~~~~~~~
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# ~~~~~~~~~~ Tooling ~~~~~~~~~~
+coverage/
+.pytest_cache/
+.htmlcov/
+
+# ~~~~~~~~~~ Local tool installs ~~~~~~~~~~
+node-bin/
+node_modules/
+.venv/
+venv/
+__pycache__/
+.env
+.env.*
+*.pyc
+dist/
+build/

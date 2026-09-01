@@ -1,0 +1,27 @@
+{
+  "policy_name": "Forest Fire Operational Risk Thresholds",
+  "LOW": {
+    "probability_range": [
+      0.0,
+      0.2
+    ]
+  },
+  "MEDIUM": {
+    "probability_range": [
+      0.2,
+      0.5
+    ]
+  },
+  "HIGH": {
+    "probability_range": [
+      0.5,
+      0.75
+    ]
+  },
+  "CRITICAL": {
+    "probability_range": [
+      0.75,
+      1.0
+    ]
+  }
+}

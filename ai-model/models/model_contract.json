@@ -1,0 +1,68 @@
+{
+  "day": {
+    "type": "int",
+    "required": true,
+    "range": "1-31",
+    "description": "Day of month"
+  },
+  "month": {
+    "type": "int",
+    "required": true,
+    "range": "6-9",
+    "description": "Month"
+  },
+  "temperature": {
+    "type": "float",
+    "required": true,
+    "range": "22-42",
+    "description": "Temperature in Celsius"
+  },
+  "humidity": {
+    "type": "float",
+    "required": true,
+    "range": "21-90",
+    "description": "Relative Humidity"
+  },
+  "wind_speed": {
+    "type": "float",
+    "required": true,
+    "range": "6-29",
+    "description": "Wind Speed in km/h"
+  },
+  "rain": {
+    "type": "float",
+    "required": true,
+    "range": "0-16.8",
+    "description": "Total rain in mm"
+  },
+  "ffmc": {
+    "type": "float",
+    "required": true,
+    "range": "28.6-92.5",
+    "description": "Fine Fuel Moisture Code"
+  },
+  "dmc": {
+    "type": "float",
+    "required": true,
+    "range": "1.1-65.9",
+    "description": "Duff Moisture Code"
+  },
+  "dc": {
+    "type": "float",
+    "required": true,
+    "range": "7.3-220.4",
+    "description": "Drought Code"
+  },
+  "isi": {
+    "type": "float",
+    "required": true,
+    "range": "0-18.5",
+    "description": "Initial Spread Index"
+  },
+  "bui": {
+    "type": "float",
+    "required": true,
+    "range": "1.1-68.0",
+    "description": "Buildup Index"
+  }
+}
