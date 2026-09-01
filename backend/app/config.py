@@ -195,6 +195,44 @@ def get_image_verification_uncertain_threshold() -> float:
     return 0.55
 
 
+def get_bilstm_model_name() -> Optional[str]:
+    """Return the configured BiLSTM temporal model name, or None."""
+    key = os.getenv("AI_BILSTM_MODEL")
+    if not key or not key.strip():
+        return None
+    return key.strip()
+
+
+def get_bilstm_model_path() -> Optional[str]:
+    """Return the path to the BiLSTM checkpoint, or None.
+
+    The feature must be explicitly enabled via AI_BILSTM_MODEL (name); the
+    artifact path is read from AI_BILSTM_MODEL_PATH and defaults to the
+    checked-in temporal artifact under the project tree. None with an honest
+    explanation from the service whenever the feature is off or unusable.
+    """
+    raw = (os.getenv("AI_BILSTM_MODEL_PATH") or "").strip()
+    if raw:
+        return raw
+    if not os.getenv("AI_BILSTM_MODEL", "").strip():
+        return None
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    default = root / "ai-model" / "models" / "fire_bilstm_v1.pt"
+    return str(default)
+
+
+def get_bilstm_risk_policy_path() -> Optional[str]:
+    """Path to the operational risk-policy JSON (shared with RandomForest)."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    default = root / "ai-model" / "models" / "risk_policy.json"
+    raw = os.getenv("AI_RISK_POLICY_PATH")
+    if raw and raw.strip():
+        return raw.strip()
+    return str(default)
+
+
 def ethereum_dry_run_enabled() -> bool:
     """Fail-safe Ethereum broadcast gate (Step 14.8.2).
 

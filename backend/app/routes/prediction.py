@@ -3,7 +3,9 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException
 from app.models.predict import PredictInput, PredictResponse
 from app.models.alert import Alert
+from app.models.temporal_risk import TemporalRiskInput, TemporalRiskResponse
 from app.ml.predict import predict_fire
+from app.services.bilstm_service import predict_sequence as predict_temporal_risk
 from app.services.zone_service import ZoneService
 from app.services.blockchain_service import BlockchainService
 from app.services.ethereum_service import EthereumService
@@ -78,11 +80,23 @@ async def log_to_blockchain_and_ethereum(result: dict, zone_id: Optional[str] = 
 async def predict_risk(data: PredictInput, zone_id: Optional[str] = None):
     input_data = data.model_dump()
     result = predict_fire(input_data)
-    
+
     if result["risk_level"] in ["HIGH", "CRITICAL"]:
         await log_to_blockchain_and_ethereum(result, zone_id)
-        
+
     return PredictResponse(**result)
+
+
+@router.post("/temporal-risk", response_model=TemporalRiskResponse)
+async def temporal_risk(data: TemporalRiskInput):
+    """Phase 2 — future fire-risk via the BiLSTM temporal pipeline.
+
+    Predicts the NEXT-day fire risk from a window of daily environmental
+    observations. Separate from /predict (RandomForest baseline, unchanged).
+    """
+    records = [rec.model_dump() for rec in data.sequence]
+    result = predict_temporal_risk(records, data.region)
+    return TemporalRiskResponse(**result)
 
 @router.get("/risk-history", response_model=List[float])
 async def get_risk_history(zone_id: str):

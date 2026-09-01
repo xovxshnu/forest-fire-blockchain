@@ -1,0 +1,114 @@
+{
+  "format": "torch",
+  "task": "temporal_fire_risk",
+  "model_name": "fire_bilstm_v1",
+  "architecture": "FireBiLSTM (BiLSTM hidden=64 layers=1 -> linear head)",
+  "sequence_length": 7,
+  "prediction_horizon": 1,
+  "horizon_unit": "day",
+  "input_features": [
+    "temperature",
+    "humidity",
+    "wind_speed",
+    "rain",
+    "ffmc",
+    "dmc",
+    "dc",
+    "isi",
+    "bui"
+  ],
+  "static_features": {
+    "region": [
+      "Bejaia",
+      "Sidi-Bel Abbes"
+    ]
+  },
+  "input_size_per_timestep": 11,
+  "num_classes": 2,
+  "classes": [
+    "not fire",
+    "fire"
+  ],
+  "normalize": {
+    "mean": [
+      32.561644,
+      61.719178,
+      15.5,
+      0.64726,
+      78.258219,
+      12.539041,
+      36.628767,
+      4.625342,
+      13.784932
+    ],
+    "std": [
+      3.304154,
+      14.476596,
+      2.390764,
+      1.606033,
+      13.140426,
+      8.413161,
+      29.623068,
+      4.060397,
+      9.239784
+    ]
+  },
+  "split": {
+    "method": "chronological by target date per region (no shuffle)",
+    "train": 138,
+    "val": 46,
+    "test": 46
+  },
+  "params": 47810,
+  "seed": 42,
+  "epochs": 120,
+  "batch_size": 16,
+  "lr": 0.005,
+  "dropout": 0.2,
+  "loss_weight_train": {
+    "fire_weight": 1.1884,
+    "no_fire_weight": 0.8116
+  },
+  "validation_metrics": {
+    "accuracy": 0.8478,
+    "precision": 0.8788,
+    "recall": 0.9062,
+    "f1_score": 0.8923,
+    "roc_auc": 0.7857,
+    "confusion_matrix": {
+      "tn": 10,
+      "fp": 4,
+      "fn": 3,
+      "tp": 29
+    },
+    "n": 46,
+    "class_distribution": {
+      "fire (1)": 32,
+      "not fire (0)": 14
+    }
+  },
+  "test_metrics": {
+    "accuracy": 0.6957,
+    "precision": 0.6154,
+    "recall": 0.8,
+    "f1_score": 0.6957,
+    "roc_auc": 0.8115,
+    "confusion_matrix": {
+      "tn": 16,
+      "fp": 10,
+      "fn": 4,
+      "tp": 16
+    },
+    "n": 46,
+    "class_distribution": {
+      "fire (1)": 20,
+      "not fire (0)": 26
+    }
+  },
+  "training_time_s": 2.71,
+  "test_inference_time_s": 0.002,
+  "trained_at": "2026-09-01T08:06:02.470468+00:00",
+  "dataset": "algerian_forest_fires_clean.csv (daily 2012-06-01..09-30 per region)",
+  "experimental": true,
+  "notes": "Phase 2 demonstration artifact. Small contiguous per-region daily series; genuinely future test windows; metrics on test set."
+}
