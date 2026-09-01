@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app import config  # load_dotenv() so FRONTEND_ORIGIN is available
 from app.db import close_db, connect_db
-from app.routes import zones, alerts, blockchain, prevention, prediction, debug, monitoring, fires, ingest, incidents, resources, citizen_reports, ethereum, confirmation
+from app.routes import zones, alerts, blockchain, prevention, prediction, debug, monitoring, fires, ingest, incidents, resources, citizen_reports, ethereum, confirmation, spread
 from app.services.monitoring_service import monitoring_loop
 
 app = FastAPI(
@@ -71,6 +71,7 @@ app.include_router(resources.router)
 app.include_router(citizen_reports.router)
 app.include_router(ethereum.router)
 app.include_router(confirmation.router)
+app.include_router(spread.router)
 
 @app.get("/")
 async def root():
