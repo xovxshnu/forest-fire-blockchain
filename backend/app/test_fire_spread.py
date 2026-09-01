@@ -88,8 +88,13 @@ class SpreadBasicsTest(unittest.TestCase):
                 spread(latitude=bad_lat, longitude=bad_lng)
 
     def test_06_deterministic_and_repeatable(self):
-        a = spread(wind_speed_kmh=33.0, wind_direction_from_degrees=120.0, event_time=NOW)
-        b = spread(wind_speed_kmh=33.0, wind_direction_from_degrees=120.0, event_time=NOW)
+        # Use an explicit fixed elapsed window (not event_time vs the live
+        # clock) so the two calls are byte-for-byte repeatable regardless of
+        # how much wall time elapses between them in a slow parallel suite.
+        a = spread(wind_speed_kmh=33.0, wind_direction_from_degrees=120.0,
+                   elapsed_hours=2.0)
+        b = spread(wind_speed_kmh=33.0, wind_direction_from_degrees=120.0,
+                   elapsed_hours=2.0)
         self.assertEqual(a.danger_zone_polygon, b.danger_zone_polygon)
         self.assertEqual(a.spread_distance_km, b.spread_distance_km)
         self.assertEqual(a.danger_zone_polygon, b.danger_zone_polygon)
