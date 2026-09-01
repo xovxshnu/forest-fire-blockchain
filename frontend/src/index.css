@@ -133,3 +133,63 @@
   border-top-color: #D1D5DB;
 }
 
+/* ============================================================================
+   Citizen Fire Report — mobile contrast pass (Phase 1 upgrade)
+   Scoped to the citizen portal (.citizen-fire-report) and gated to small
+   viewports so desktop appearance is untouched. Boosts the readable contrast
+   of labels, input/textarea text, placeholders, selection and focus states on
+   mobile browsers where default form contrast can be poor.
+   ========================================================================== */
+@media (max-width: 640px) {
+  .citizen-fire-report {
+    /* Stronger default text so body copy stays legible on small screens. */
+    color: #111827;
+  }
+
+  /* Labels already use .text-forest-muted; darken for mobile readability. */
+  .citizen-fire-report label > span,
+  .citizen-fire-report .text-forest-muted {
+    color: #374151;
+  }
+  .citizen-fire-report .text-forest-muted {
+    color: #374151;
+  }
+
+  /* Fields: explicit dark text so the browser never falls back to a faint
+     system gray, and a slightly heavier weight for legibility. */
+  .citizen-fire-report input,
+  .citizen-fire-report textarea {
+    color: #111827;
+    font-weight: 500;
+    -webkit-text-fill-color: #111827;
+    caret-color: #166534;
+  }
+
+  /* Placeholders: dark enough to read, still visually secondary. */
+  .citizen-fire-report input::placeholder,
+  .citizen-fire-report textarea::placeholder {
+    color: #4B5563;
+    -webkit-text-fill-color: #4B5563;
+    opacity: 1;
+  }
+
+  /* Validation / error copy: keep the risk red but ensure it is legible. */
+  .citizen-fire-report .text-risk-critical {
+    color: #DC2626;
+    font-weight: 600;
+  }
+
+  /* Focus: full-strength green border + a visible ring on mobile. */
+  .citizen-fire-report input:focus,
+  .citizen-fire-report textarea:focus {
+    border-color: #166534;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(22, 101, 52, 0.35);
+  }
+
+  /* Disabled submit: keep muted text but darken it so it remains readable. */
+  .citizen-fire-report button:disabled {
+    color: #374151;
+  }
+}
+

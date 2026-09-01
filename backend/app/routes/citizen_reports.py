@@ -22,7 +22,10 @@ from app.services.citizen_report_service import (
     CitizenReportService,
     CitizenReportValidationError,
 )
-from app.services.image_verification_service import build_image_verification_result
+from app.services.image_verification_service import (
+    build_image_verification_result,
+    classify_image_bytes,
+)
 from app.services.citizen_report_intelligence_service import (
     CitizenReportIntelligenceService,
     CitizenReportNotFoundError,
@@ -154,9 +157,23 @@ async def get_citizen_report_image(report_id: str):
 
 @router.get("/reports/{report_id}/image-verification")
 async def get_citizen_report_image_verification(report_id: str):
-    """Return AI image verification status for a citizen report (Step 14.7.6)."""
+    """Return AI image verification status for a citizen report (Step 14.7.6).
+
+    Runs the real CNN over the stored image bytes when available; UNAVAILABLE
+    when there is no image, the model is not configured, or inference fails.
+    """
     report = await CitizenReportService.get_report(report_id)
     if report is None:
         raise HTTPException(status_code=404, detail=f"report {report_id} not found")
-    result = build_image_verification_result(report.image_url)
-    return result
+    if not report.image_filename:
+        return build_image_verification_result(report.image_url)
+
+    path = CitizenReportService.resolve_image_path(report.image_filename)
+    if path is None:
+        return build_image_verification_result(report.image_url)
+    try:
+        with open(path, "rb") as handle:
+            image_bytes = handle.read()
+    except OSError:
+        return build_image_verification_result(report.image_url)
+    return classify_image_bytes(image_bytes, report.image_content_type)

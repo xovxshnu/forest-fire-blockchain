@@ -159,7 +159,7 @@ export default function CitizenFireReport() {
   // ------------------------------------------------ success confirmation
   if (submitted) {
     return (
-      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-forest-bg px-6 py-10 text-center text-forest-text">
+      <div className="citizen-fire-report flex min-h-screen w-full flex-col items-center justify-center bg-forest-bg px-6 py-10 text-center text-forest-text">
         <div className="flex h-20 w-20 items-center justify-center rounded-full bg-forest-primary text-white text-4xl shadow-lg">
           ✓
         </div>
@@ -201,7 +201,7 @@ export default function CitizenFireReport() {
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="mx-auto flex min-h-screen w-full max-w-md flex-col bg-forest-bg px-5 py-6 text-forest-text"
+      className="citizen-fire-report mx-auto flex min-h-screen w-full max-w-md flex-col bg-forest-bg px-5 py-6 text-forest-text"
     >
       {/* Brand */}
       <div className="flex items-center gap-2.5">

@@ -161,6 +161,40 @@ def get_image_verification_model_name() -> Optional[str]:
     return key.strip()
 
 
+def get_image_verification_model_path() -> Optional[str]:
+    """Return the path to the CNN image-verification checkpoint, or None.
+
+    The model must be explicitly configured via AI_IMAGE_VERIFICATION_MODEL
+    (name) to enable the feature; the artifact path is read from
+    AI_IMAGE_VERIFICATION_MODEL_PATH and, if unset, defaults to the checked-in
+    artifact under the project tree (mirroring how model_loader.py resolves the
+    RandomForest artifact). Returns None only when no usable path can be found,
+    in which case the service reports UNAVAILABLE.
+    """
+    raw = (os.getenv("AI_IMAGE_VERIFICATION_MODEL_PATH") or "").strip()
+    if raw:
+        return raw
+    if not os.getenv("AI_IMAGE_VERIFICATION_MODEL", "").strip():
+        return None
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    default = root / "ai-model" / "models" / "fire_cnn_v1.pt"
+    return str(default)
+
+
+def get_image_verification_uncertain_threshold() -> float:
+    """Max softmax confidence below which a result is UNCERTAIN."""
+    raw = (os.getenv("AI_IMAGE_VERIFICATION_CONFIDENCE_THRESHOLD") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if 0.0 < value <= 1.0:
+            return value
+    return 0.55
+
+
 def ethereum_dry_run_enabled() -> bool:
     """Fail-safe Ethereum broadcast gate (Step 14.8.2).
 

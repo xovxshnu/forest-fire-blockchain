@@ -42,7 +42,10 @@ from app.services.incident_service import (
     ELIGIBLE_CORRELATION_LEVELS,
     IncidentService,
 )
-from app.services.image_verification_service import build_image_verification_result
+from app.services.image_verification_service import (
+    build_image_verification_result,
+    classify_image_bytes,
+)
 from app.services.response_resource_service import ResponseResourceService
 from app.services.citizen_report_correlation_service import (
     find_corroborating_reports,
@@ -83,6 +86,26 @@ class CitizenReportNotFoundError(LookupError):
 
 def _ts(value: datetime) -> str:
     return value.isoformat()
+
+
+def _classify_report_image(report) -> dict:
+    """Run real CNN verification over a report's stored image when present.
+
+    Falls back to the legacy URL-only description (UNAVAILABLE) when there is
+    no image or the stored bytes cannot be read, so report intelligence never
+    breaks on missing/unreadable images.
+    """
+    if not report.image_filename:
+        return build_image_verification_result(report.image_url)
+    try:
+        path = CitizenReportService.resolve_image_path(report.image_filename)
+        if path is None:
+            return build_image_verification_result(report.image_url)
+        with open(path, "rb") as handle:
+            image_bytes = handle.read()
+    except OSError:
+        return build_image_verification_result(report.image_url)
+    return classify_image_bytes(image_bytes, report.image_content_type)
 
 
 def _normalized_ai_level(level: Optional[str]) -> Optional[str]:
@@ -282,7 +305,7 @@ class CitizenReportIntelligenceService:
         timeline.append({"event": "ai_risk_checked", "at": _ts(now)})
 
         # 4b. AI image verification (Step 14.7.6).
-        image_verification = build_image_verification_result(report.image_url)
+        image_verification = _classify_report_image(report)
         timeline.append({"event": "image_verification_checked", "at": _ts(now)})
 
         # 4c. Citizen report corroboration (Step 14.7.7).

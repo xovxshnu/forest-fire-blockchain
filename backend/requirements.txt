@@ -11,3 +11,11 @@ scikit-learn
 # Ethereum broadcast integration (validated version pinned; do not change)
 web3==7.16.0
 
+# Image fire verification (Phase 1 upgrade) — real CNN inference over citizen
+# photos. Deployment/repo builds the CPU wheel to avoid CUDA bloat:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# The service degrades to honest UNAVAILABLE if these are absent, so they stay
+# optional at runtime (see image_verification_service.py).
+torch
+torchvision
+
