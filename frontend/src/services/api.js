@@ -321,3 +321,70 @@ export async function getIncidentTimeline(incidentId) {
   const res = await fetch(`${BASE_URL}/incidents/${encodeURIComponent(incidentId)}/timeline`);
   return handleResponse(res);
 }
+
+// ---------------------------------------------------------------------------
+// Emergency intelligence dashboard (Phase 9) — end-to-end pipeline wrappers.
+//
+// Every function below calls a REAL existing backend endpoint. The dashboard
+// is data-driven: it renders whatever these return and never fabricates
+// confirmation verdicts, danger-zone geometry, geofenced users, SMS sends,
+// responder identity, road risk or blockchain hashes.
+// ---------------------------------------------------------------------------
+
+async function postJson(path, body) {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return handleResponse(res);
+}
+
+// Phase 3 — multi-source fire confirmation.
+export async function confirmFire(payload) {
+  return postJson('/confirmation/fire', payload);
+}
+
+// Phase 4 — fire-spread danger-zone prediction.
+export async function predictSpread(payload) {
+  return postJson('/spread/predict', payload);
+}
+
+// Phase 5 — geofence evaluation of consenting demo users vs a polygon.
+export async function evaluateGeofence(payload) {
+  return postJson('/geofence/evaluate', payload);
+}
+
+// Phase 6 — targeted SMS safety alerts (recipients derived server-side from
+// the DemoUser registry + polygon; the endpoint NEVER accepts phone numbers).
+export async function sendSmsNotify(payload) {
+  return postJson('/sms/notify', payload);
+}
+
+// Phase 7 — responder dispatch decision (dry-run by default; the engine —
+// never the caller — selects the nearest eligible verified resource).
+export async function createDispatch(payload) {
+  return postJson('/response/dispatch', payload);
+}
+
+// Phase 8 — road risk / temporary closure recommendation (decision-support
+// only; never an official order).
+export async function evaluateRoadRisk(payload) {
+  return postJson('/road-risk/evaluate', payload);
+}
+
+// Phase 2 — BiLSTM temporal risk sequence evaluation.
+export async function evaluateTemporalRisk(payload) {
+  return postJson('/temporal-risk', payload);
+}
+
+// Blockchain evidence read-only surface used by the dashboard.
+export async function getBlockchainVerify() {
+  const res = await fetch(`${BASE_URL}/blockchain/verify`);
+  return handleResponse(res);
+}
+
+export async function getEthereumCapability() {
+  const res = await fetch(`${BASE_URL}/ethereum/capability`);
+  return handleResponse(res);
+}

@@ -11,6 +11,7 @@ import BlockchainRecords from './pages/BlockchainRecords'
 import MonitoringControlCenter from './pages/MonitoringControlCenter'
 import CitizenFireReport from './pages/CitizenFireReport'
 import CitizenReports from './pages/CitizenReports'
+import EmergencyIntelligence from './pages/EmergencyIntelligence'
 
 export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
@@ -42,6 +43,7 @@ export default function App() {
               <Route path="/blockchain" element={<BlockchainRecords />} />
               <Route path="/monitoring" element={<MonitoringControlCenter />} />
               <Route path="/reports" element={<CitizenReports />} />
+              <Route path="/intelligence" element={<EmergencyIntelligence />} />
             </Routes>
           </div>
         </main>
