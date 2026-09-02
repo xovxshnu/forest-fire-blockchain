@@ -83,6 +83,22 @@ app.include_router(intelligence.router)
 async def root():
     return {"message": "Forest Fire API is running"}
 
+
+@app.get("/health")
+async def health():
+    """Liveness probe for deployment.
+
+    Reports application availability only. Optional services (FIRMS,
+    blockchain, SMS, dispatch) are intentionally NOT contacted here, so a
+    missing API key / dry-run gate never fails the check. No secrets exposed.
+    """
+    return {
+        "status": "ok",
+        "app": "forest-fire-api",
+        "version": "1.0.0",
+        "aiIntegration": AI_INTEGRATION_VERSION,
+    }
+
 if __name__ == "__main__":
     # Local convenience only (reload). Production hosts should use
     # backend/start.sh: uvicorn main:app --host 0.0.0.0 --port $PORT
