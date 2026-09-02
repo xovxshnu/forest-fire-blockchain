@@ -414,3 +414,15 @@ export async function getEthereumCapability() {
   const res = await fetch(`${BASE_URL}/ethereum/capability`);
   return handleResponse(res);
 }
+
+// Phase 11 — end-to-end incident workflow orchestration. Runs every existing
+// subsystem against one EXISTING reference (fireId | incidentId |
+// citizenReportId) and returns the structured sections + honest timeline.
+export async function runIncidentIntelligence(payload) {
+  return postJson('/intelligence/run', payload);
+}
+
+export async function getIncidentIntelligenceRun(runId) {
+  const res = await fetch(`${BASE_URL}/intelligence/runs/${encodeURIComponent(runId)}`);
+  return handleResponse(res);
+}

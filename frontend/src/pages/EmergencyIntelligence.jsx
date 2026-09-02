@@ -10,6 +10,7 @@ import SmsCard from '../components/dashboard/SmsCard'
 import DispatchCard from '../components/dashboard/DispatchCard'
 import RoadRiskCard from '../components/dashboard/RoadRiskCard'
 import BlockchainCard from '../components/dashboard/BlockchainCard'
+import IncidentTimelineCard from '../components/dashboard/IncidentTimelineCard'
 import DashboardMap from '../components/dashboard/DashboardMap'
 import {
   getCitizenReports,
@@ -26,6 +27,7 @@ import {
   getBlockchainVerify,
   getBlockchainRecords,
   getEthereumCapability,
+  runIncidentIntelligence,
 } from '../services/api'
 
 // Straight-line reference for incident→resource / fire→forest is handled by the
@@ -82,6 +84,14 @@ export default function EmergencyIntelligence() {
   const [dispatch, setDispatch] = useState(EMPTY)
   const [roadRisk, setRoadRisk] = useState(EMPTY)
   const [blockchain, setBlockchain] = useState(EMPTY)
+  const [workflow, setWorkflow] = useState(EMPTY)
+
+  // ---- End-to-end workflow explicit-action flags (all off by default) ------
+  const [workflowFlags, setWorkflowFlags] = useState({
+    promoteIncident: false,
+    requestSms: false,
+    recordBlockchain: false,
+  })
 
   // ---- Spread form ----------------------------------------------------------
   const [spreadForm, setSpreadForm] = useState({
@@ -322,6 +332,65 @@ export default function EmergencyIntelligence() {
     })
   }, [])
 
+  const runWorkflow = useCallback(async () => {
+    if (!sourceCtx) {
+      setWorkflow({ loading: false, error: 'Select a source in INCIDENT first.', data: null })
+      return
+    }
+    setWorkflow({ loading: true, error: null, data: null })
+    const payload = {
+      promoteIncident: workflowFlags.promoteIncident,
+      requestSms: workflowFlags.requestSms,
+      recordBlockchain: workflowFlags.recordBlockchain,
+    }
+    if (sourceCtx.reportId) payload.citizenReportId = sourceCtx.reportId
+    if (sourceCtx.fireId) payload.fireId = sourceCtx.fireId
+    if (sourceCtx.incidentId) payload.incidentId = sourceCtx.incidentId
+    if (spreadForm.elapsedHours) payload.elapsedHours = Number(spreadForm.elapsedHours)
+    if (spreadForm.windSpeedKmh) payload.windSpeedKmh = Number(spreadForm.windSpeedKmh)
+    if (spreadForm.windDirectionFromDegrees) payload.windDirectionFromDegrees = Number(spreadForm.windDirectionFromDegrees)
+    if (spreadForm.vegetation) payload.vegetation = spreadForm.vegetation
+    if (roadMode === 'demo') payload.roadDataReference = 'demo'
+    try {
+      const data = await runIncidentIntelligence(payload)
+      setWorkflow({ loading: false, error: null, data })
+
+      // Map every honest section into the existing per-step states so the
+      // dashboard stays coherent even when some subsystem was unavailable.
+      const sectionState = (section, fallbackError) =>
+        section && section.status === 'ok'
+          ? { loading: false, error: null, data: section.result }
+          : { loading: false, error: section?.error || fallbackError, data: null }
+      setImageVerification(sectionState(data.imageEvidence, 'Image evidence unavailable.'))
+      setSatelliteList(sectionState(data.satelliteEvidence, 'Satellite evidence unavailable.'))
+      setConfirmation(sectionState(data.confirmation, 'Confirmation unavailable.'))
+      setSpread(sectionState(data.spread, 'Spread prediction unavailable.'))
+      setGeofence(sectionState(data.geofence, 'Geofence evaluation unavailable.'))
+      setSms(
+        data.sms && data.sms.status === 'not_run'
+          ? { loading: false, error: data.sms.error, data: null }
+          : sectionState(data.sms, 'SMS evaluation unavailable.')
+      )
+      setDispatch(sectionState(data.responder, 'Dispatch decision unavailable.'))
+      setRoadRisk(sectionState(data.roadRisk, 'Road-risk evaluation unavailable.'))
+      setBlockchain({
+        loading: false,
+        error: data.blockchain && data.blockchain.status === 'ok' ? null : (data.blockchain && data.blockchain.error) || 'Blockchain evidence unavailable.',
+        data: data.blockchain && data.blockchain.status === 'ok'
+          ? {
+              verification: data.blockchain.result?.verification || null,
+              records: [],
+              capability: data.blockchain.result?.capability || null,
+              recorded: data.blockchain.result?.recorded || false,
+              duplicate: data.blockchain.result?.duplicate || false,
+            }
+          : null,
+      })
+    } catch (err) {
+      setWorkflow({ loading: false, error: `Workflow failed: ${err.message}`, data: null })
+    }
+  }, [sourceCtx, spreadForm, roadMode, workflowFlags])
+
   const workflowSteps = useMemo(() => {
     const step = (id, ordinal, label, status) => ({ id, ordinal, label, status })
     const doneIf = (state) => (state && state.data ? 'done' : 'idle')
@@ -336,8 +405,9 @@ export default function EmergencyIntelligence() {
       step('responder', '07', 'responder', statusIf(dispatch)),
       step('road-risk', '08', 'road risk', statusIf(roadRisk)),
       step('blockchain', '09', 'blockchain verify', statusIf(blockchain)),
+      step('timeline', '10', 'incident timeline', workflow.data ? 'done' : 'idle'),
     ]
-  }, [selected, sourceCtx, imageVerification, confirmation, spread, geofence, sms, dispatch, roadRisk, blockchain])
+  }, [selected, sourceCtx, imageVerification, confirmation, spread, geofence, sms, dispatch, roadRisk, blockchain, workflow.data])
 
   const firsEvidence = confirmation.data?.satellite || null
 
@@ -355,6 +425,63 @@ export default function EmergencyIntelligence() {
           <Workflow steps={workflowSteps} />
         </div>
       </header>
+
+      {/* 0 · End-to-end orchestration */}
+      <Section
+        title="0 · Run end-to-end workflow"
+        tagline="one request orchestrates every existing subsystem (partial success kept)"
+        state={workflow}
+        status={workflow.data ? <StatusPill status={'run ' + workflow.data.runId.slice(0, 6)} tone="low" /> : null}
+        action={<RunButton onClick={runWorkflow} loading={workflow.loading} disabled={!sourceCtx} label="Run full workflow" />}
+        unavailable={!sourceCtx ? 'Select a source in INCIDENT first — the workflow starts from an existing fire, incident, or citizen report.' : null}
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-forest-muted">
+            Runs image (CNN), live NASA FIRMS, temporal risk (BiLSTM), confirmation-policy-v1, spread,
+            geofence, SMS, responder dispatch, road-risk and blockchain integrity against the selected
+            reference in one documented run with an ordered operational timeline.
+          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-1.5 text-xs text-forest-muted">
+              <input
+                type="checkbox"
+                data-testid="flag-promote"
+                checked={workflowFlags.promoteIncident}
+                onChange={() => setWorkflowFlags((f) => ({ ...f, promoteIncident: !f.promoteIncident }))}
+              />
+              promote incident (explicit)
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-forest-muted">
+              <input
+                type="checkbox"
+                data-testid="flag-sms"
+                checked={workflowFlags.requestSms}
+                onChange={() => setWorkflowFlags((f) => ({ ...f, requestSms: !f.requestSms }))}
+              />
+              request SMS (still dry-run)
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-forest-muted">
+              <input
+                type="checkbox"
+                data-testid="flag-blockchain"
+                checked={workflowFlags.recordBlockchain}
+                onChange={() => setWorkflowFlags((f) => ({ ...f, recordBlockchain: !f.recordBlockchain }))}
+              />
+              record blockchain evidence (explicit)
+            </label>
+          </div>
+          {workflow.data && workflow.data.warnings?.length > 0 && (
+            <div data-testid="workflow-warnings" className="rounded-lg border border-risk-medium/40 bg-risk-medium/5 p-3 text-xs text-risk-medium">
+              {workflow.data.warnings.map((w, i) => (
+                <p key={i}>{w}</p>
+              ))}
+            </div>
+          )}
+          {workflow.data && (
+            <p className="text-xs text-forest-muted">{workflow.data.notice}</p>
+          )}
+        </div>
+      </Section>
 
       {/* 1 + 2 + 3: REPORT / VERIFY / CONFIRM / AI-EVIDENCE */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -681,6 +808,25 @@ export default function EmergencyIntelligence() {
           Geofence per-user results, responder resources and road-geometry are not echoed with coordinates by the
           backend, so they are intentionally absent from this map — only backend-supplied geometry is drawn.
         </p>
+      </Section>
+
+      {/* 11 · Incident Timeline */}
+      <Section
+        title="11 · Incident Timeline"
+        tagline="ordered operational record of the workflow run (honest record times)"
+        state={null}
+        status={workflow.data ? <StatusPill status={'run ' + workflow.data.runId.slice(0, 6)} tone="low" /> : null}
+        unavailable={!workflow.data ? 'Run the end-to-end workflow first to produce an incident timeline.' : null}
+      >
+        {workflow.data && (
+          <>
+            <IncidentTimelineCard timeline={workflow.data.timeline} />
+            <p className="mt-2 text-xs text-forest-muted">
+              Each event carries the subsystem source and its honest status. Timestamps are the workflow&apos;s
+              own record times — no external observation/SMS/blockchain timestamp is ever invented.
+            </p>
+          </>
+        )}
       </Section>
     </div>
   )
