@@ -435,3 +435,44 @@ def dispatch_max_candidates() -> int:
         if value > 0:
             return value
     return DEFAULT_DISPATCH_MAX_CANDIDATES
+
+
+# ---------------------------------------------------------------------------
+# Road risk / closure recommendation (Phase 8).
+#
+# Decision-support only: this phase recommends whether a forest road is worth
+# monitoring or a temporary closure. It NEVER claims an official closure order
+# and it never fabricates road data. Roads are as provided in the request (or
+# via an explicitly-referenced data provider); with no roads present the
+# service honestly reports NO_ROAD_DATA. Buffer = distance band (km) around
+# the predicted danger-zone polygon where roads are classified MONITOR.
+# ---------------------------------------------------------------------------
+
+DEFAULT_ROAD_RISK_BUFFER_KM = 1.0
+DEFAULT_ROAD_RISK_MAX_ROADS = 200
+
+
+def road_risk_buffer_km() -> float:
+    """Distance band (km) around the danger polygon for MONITOR status."""
+    raw = (os.getenv("ROAD_RISK_BUFFER_KM") or "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if value > 0:
+            return value
+    return DEFAULT_ROAD_RISK_BUFFER_KM
+
+
+def road_risk_max_roads() -> int:
+    """Per-request ceiling on the number of roads evaluated once."""
+    raw = (os.getenv("ROAD_RISK_MAX_ROADS") or "").strip()
+    if raw:
+        try:
+            value = int(raw)
+        except ValueError:
+            value = 0
+        if value > 0:
+            return value
+    return DEFAULT_ROAD_RISK_MAX_ROADS
