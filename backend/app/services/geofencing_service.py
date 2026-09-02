@@ -173,7 +173,7 @@ class DemoUserService:
         now = datetime.now(timezone.utc)
         rows = [
             # id, name, phone (SMS reference for a later phase), lat, lng, consent, role, district
-            ("demo-user-001", "Anitha R", "+919876543210", 11.0168, 76.9558, True, ROLE_RESIDENT, "Nilgiris"),
+            ("demo-user-001", "Anitha R", "+917806823569", 11.0168, 76.9558, True, ROLE_RESIDENT, "Nilgiris"),
             ("demo-user-002", "Bharath K", "+919876543211", 11.0500, 77.0200, True, ROLE_STUDENT, "Coimbatore"),
             ("demo-user-003", "Chandran S", "+919876543212", 10.9900, 76.9100, False, ROLE_RESIDENT, "Nilgiris"),
             ("demo-user-004", "Divya M", "+919876543213", 11.0040, 76.9620, True, ROLE_STUDENT, "Nilgiris"),
