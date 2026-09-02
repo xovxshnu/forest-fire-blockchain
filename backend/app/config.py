@@ -385,3 +385,53 @@ def sms_max_recipients() -> int:
         if value > 0:
             return value
     return DEFAULT_SMS_MAX_RECIPIENTS
+
+
+# ---------------------------------------------------------------------------
+# Responder dispatch (Phase 7 — responder notification / dispatch workflow).
+#
+# Safety-first defaults mirror SMS: the workflow RUNS in DRY-RUN unless
+# DISPATCH_DRY_RUN=false, and it NEVER creates a real resource assignment
+# unless DISPATCH_AUTO_ASSIGN=true AND the incident is CONFIRMED AND a human
+# explicitly requests auto_assign. There is deliberately NO real responder
+# provider in this phase — only the built-in dry-run provider — so no request
+# path can ever contact an emergency dispatch channel.
+# ---------------------------------------------------------------------------
+
+DEFAULT_DISPATCH_DRY_RUN = True
+DEFAULT_DISPATCH_AUTO_ASSIGN = False
+# How many ranked candidate resources are surfaced per dispatch request.
+DEFAULT_DISPATCH_MAX_CANDIDATES = 5
+
+
+def dispatch_dry_run() -> bool:
+    """True (default) when dispatch actions are simulated, never executed.
+
+    Mirrors the Ethereum/SMS fail-safe: only the literal value `false`
+    (case-insensitive) turns dry-run OFF.
+    """
+    raw = (os.getenv("DISPATCH_DRY_RUN") or "").strip().lower()
+    return raw != "false"
+
+
+def dispatch_auto_assign_enabled() -> bool:
+    """True only when real resource assignment is explicitly enabled.
+
+    Even with this enabled, the service additionally requires a CONFIRMED
+    verdict and an explicit `autoAssign=true` in the request before an
+    assignment record is created.
+    """
+    return (os.getenv("DISPATCH_AUTO_ASSIGN") or "").strip().lower() == "true"
+
+
+def dispatch_max_candidates() -> int:
+    """Per-request ceiling on the number of ranked candidates returned."""
+    raw = (os.getenv("DISPATCH_MAX_CANDIDATES") or "").strip()
+    if raw:
+        try:
+            value = int(raw)
+        except ValueError:
+            value = 0
+        if value > 0:
+            return value
+    return DEFAULT_DISPATCH_MAX_CANDIDATES
