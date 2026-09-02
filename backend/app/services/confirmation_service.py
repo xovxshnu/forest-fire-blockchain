@@ -27,6 +27,7 @@ Design promises (must hold forever):
 from __future__ import annotations
 
 import base64
+import math
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
@@ -45,6 +46,12 @@ from app.services.image_verification_service import (
     AI_IMAGE_VERIFICATION_UNCERTAIN,
     AI_IMAGE_VERIFICATION_UNAVAILABLE,
     classify_image_bytes,
+)
+from app.services.firms_service import (
+    FIRMSConfigError,
+    FIRMSService,
+    FIRMSTransportError,
+    FIRMSValidationError,
 )
 from app.services.bilstm_service import (
     AI_BILSTM_STATUS_OK,
@@ -139,6 +146,7 @@ def _satellite_state(
     radius_km: float,
     freshness_hours: float,
     max_age_hours: float,
+    unavailable_note: Optional[str] = None,
 ) -> Tuple[str, List[ConfirmedHotspot], Optional[float], int, str]:
     """Derive the satellite evidence state deterministically.
 
@@ -150,7 +158,7 @@ def _satellite_state(
             [],
             None,
             0,
-            "No FIRMS/VIIRS data was available for this event.",
+            unavailable_note or "No FIRMS/VIIRS data was available for this event.",
         )
 
     relevant: List[ConfirmedHotspot] = []
@@ -480,6 +488,46 @@ async def confirm_fire(input_: FireConfirmationInput) -> FireConfirmationResult:
         )
         detections = [d.model_dump(by_alias=False) for d in fetched]
 
+    # Phase 10: optional live NASA FIRMS read. FIRMS never gates the verdict —
+    # a live failure degrades the satellite block, and the remainder reverts
+    # to the pre-existing DEMO path. The verdict stays policy-driven.
+    satellite_live_meta: Optional[Dict[str, object]] = None
+    live_unavailable_note: Optional[str] = None
+    if detections is None and input_.use_live_firms:
+        live_source = input_.live_firms_source or "VIIRS_SNPP_NRT"
+        days = max(1, min(5, int(math.ceil(abs(effective_max_age) / 24.0))))
+        try:
+            live = await FIRMSService.fetch_live_observations(
+                lat=event_lat,
+                lng=event_lng,
+                radius_km=effective_radius,
+                source=live_source,
+                day_range=days,
+                max_age_hours=effective_max_age,
+                max_results=config.get_firms_max_results(),
+            )
+            live_obs = live.get("observations") or []
+            # [] (not None) so the satellite state reports NONE honestly —
+            # FIRMS looked near the event and surfaced nothing current.
+            detections = live_obs
+            if not live_obs:
+                live_unavailable_note = (
+                    "NASA FIRMS was queried live but returned no current "
+                    "active-fire observation near this event."
+                )
+            satellite_live_meta = {
+                "live": True,
+                "source": live.get("source"),
+                "product": live.get("product"),
+                "retrieved_at": live.get("retrievedAt"),
+                "stale_omitted": live.get("staleOmitted"),
+                "spatially_filtered_out": live.get("spatiallyFilteredOut"),
+            }
+        except (FIRMSConfigError, FIRMSTransportError, FIRMSValidationError) as exc:
+            detections = None
+            live_unavailable_note = str(exc)
+            satellite_live_meta = {"live": True}
+
     sat_state, relevant, nearest_km, considered, sat_note = _satellite_state(
         detections,
         event_lat,
@@ -488,6 +536,7 @@ async def confirm_fire(input_: FireConfirmationInput) -> FireConfirmationResult:
         effective_radius,
         effective_freshness,
         effective_max_age,
+        unavailable_note=live_unavailable_note,
     )
 
     # --- Deterministic policy. ---------------------------------------------
@@ -503,6 +552,20 @@ async def confirm_fire(input_: FireConfirmationInput) -> FireConfirmationResult:
         max_age_hours=round(effective_max_age, 3),
         explanation=sat_note,
     )
+    if satellite_live_meta:
+        retrieved_raw = satellite_live_meta.get("retrieved_at")
+        retrieved_at = None
+        if isinstance(retrieved_raw, str):
+            try:
+                retrieved_at = datetime.fromisoformat(retrieved_raw.replace("Z", "+00:00"))
+            except ValueError:
+                retrieved_at = None
+        satellite_evidence.retrieved_at = retrieved_at
+        satellite_evidence.live = True if satellite_live_meta.get("live") else False
+        satellite_evidence.source = satellite_live_meta.get("source")
+        satellite_evidence.product = satellite_live_meta.get("product")
+        satellite_evidence.stale_omitted = satellite_live_meta.get("stale_omitted")
+        satellite_evidence.spatially_filtered_out = satellite_live_meta.get("spatially_filtered_out")
 
     current_fire_evidence = cnn_state == AI_IMAGE_VERIFICATION_FIRE or (
         sat_state == SATELLITE_STATE_FRESH_NEAR
@@ -523,7 +586,11 @@ async def confirm_fire(input_: FireConfirmationInput) -> FireConfirmationResult:
         explanation=explanation,
         policy_version=CONFIRMATION_POLICY_VERSION,
         cnn=cnn_block if cnn_state != AI_IMAGE_VERIFICATION_UNAVAILABLE else None,
-        satellite=satellite_evidence if detections is not None else None,
+        satellite=(
+            satellite_evidence
+            if detections is not None or input_.use_live_firms
+            else None
+        ),
         bilstm=bilstm_block,
         source_timestamps={
             "eventTime": event_time.isoformat(),

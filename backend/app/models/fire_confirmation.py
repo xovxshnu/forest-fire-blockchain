@@ -51,6 +51,17 @@ class FireConfirmationInput(CamelModel):
     # existing FireService.get_nearby_fires (reused, not duplicated here).
     use_database_satellites: bool = False
 
+    # When satellite_detections is not provided, optionally pull current
+    # FIRMS observations live from NASA FIRMS (Phase 10). The confirmation
+    # policy and verdict semantics are unchanged; FIRMS merely supplies the
+    # satellite observation stream. If FIRMS is disabled/misconfigured or the
+    # live call fails, the satellite block degrades to an honest UNAVAILABLE
+    # rather than aborting the evaluation.
+    use_live_firms: bool = False
+    # Live source to query (FIRMS area source token, e.g. VIIRS_SNPP_NRT).
+    # Overrides the module default when set.
+    live_firms_source: Optional[str] = None
+
     # BiLSTM evidence: pre-computed temporal-risk result dict
     # (status/probability/riskLevel/...). The service reuses the Phase 2
     # BiLSTM pipeline; it is never retrained or re-manifested here.
@@ -94,6 +105,19 @@ class SatelliteEvidence(CamelModel):
     freshness_hours: float
     max_age_hours: float
     explanation: str
+
+    # Phase 10 live FIRMS provenance (additive, never required). When the
+    # satellite block came from a live NASA FIRMS read these fields describe
+    # the product and retrieval time so clients can distinguish LIVE data from
+    # DEMO/persisted data. `retrieved_at` is the API retrieval time — always
+    # separate from the satellite observation (`detected_at`) times.
+    source: Optional[str] = None
+    product: Optional[str] = None
+    live: bool = False
+    retrieved_at: Optional[datetime] = None
+    # Live-read accounting: how many observations the live FIRMS fetch skipped.
+    stale_omitted: Optional[int] = None
+    spatially_filtered_out: Optional[int] = None
 
 
 class FireConfirmationResult(CamelModel):

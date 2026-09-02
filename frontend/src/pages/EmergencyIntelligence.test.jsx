@@ -24,6 +24,13 @@ const api = vi.hoisted(() => ({
   ]),
   getCitizenReportImageVerification: vi.fn().mockResolvedValue({ status: 'FIRE', confidence: 0.91, model: 'fire_cnn_v1', isFire: true, explanation: '' }),
   getNearbyFires: vi.fn().mockResolvedValue([{ fireId: 'fd-9', latitude: 11.03, longitude: 76.96, confidence: 'high', satellite: 'VIIRS', instrument: 'VIIRS' }]),
+  getFirmsActiveFires: vi.fn().mockResolvedValue({
+    status: 'ok', provider: 'NASA FIRMS', product: 'VIIRS_SNPP_NRT', count: 1,
+    retrievedAt: '2026-09-01T09:00:00Z', staleOmitted: 0, spatiallyFilteredOut: 0,
+    observations: [{ fireId: 'fd-9', latitude: 11.03, longitude: 76.96, confidence: 'high', satellite: 'VIIRS', instrument: 'VIIRS', detectedAt: '2026-09-01T08:00:00Z', detectionAgeHours: 1.0 }],
+    capability: { enabled: true, configured: true, provider: 'NASA FIRMS' },
+  }),
+  getFirmsCapability: vi.fn().mockResolvedValue({ enabled: true, configured: true, provider: 'NASA FIRMS', defaultArea: '76.0,8.0,80.5,13.5' }),
   confirmFire: vi.fn().mockResolvedValue({
     verdict: 'CONFIRMED', currentFireEvidence: true, futureRisk: false,
     policyVersion: 'confirmation-policy-v1',

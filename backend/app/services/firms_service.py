@@ -8,6 +8,7 @@ inside the request URL and that URL is scrubbed from any transport error.
 
 Interfaces:
     fetch_fire_detections(...)  async FIRMS read → normalized detections
+    fetch_live_observations(...) async live read → normalized response dict
     normalize_detection(...)    raw FIRMS row → FireDetection (throws on bad rows)
     deduplicate(...)            source_id dedup strategy (in-memory, per batch)
     save_detections(...)        persist new detections (source_id-gated)
@@ -22,10 +23,11 @@ import asyncio
 import csv
 import io
 import json
+import math
 import urllib.error
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 from pymongo.errors import BulkWriteError
@@ -33,6 +35,7 @@ from pymongo.errors import BulkWriteError
 from app import config
 from app.db import get_database
 from app.models.fire_detection import FireDetection
+from app.services.geo import EARTH_RADIUS_KM, haversine_km, validate_bbox
 
 FIRMS_SOURCE = "NASA FIRMS"
 
@@ -50,7 +53,9 @@ VALID_FIRMS_SOURCES = {
 
 # Bounded default area (west,south,east,north) covering the project's
 # geographic scope — Tamil Nadu, India. Keeps the first live request small.
-DEFAULT_FIRMS_AREA = "76.0,8.0,80.5,13.5"
+# Canonical value lives in config (FIRMS_DEFAULT_AREA); this alias preserves
+# the existing import surface.
+DEFAULT_FIRMS_AREA = config.DEFAULT_FIRMS_AREA
 
 
 class FIRMSConfigError(RuntimeError):
@@ -75,11 +80,16 @@ class FIRMSService:
     def config_status() -> Dict[str, object]:
         """Non-secret configuration status. Never includes the API key."""
         return {
+            "enabled": config.get_firms_enabled(),
             "configured": config.firms_configured(),
             "provider": "NASA FIRMS",
             "base_url": config.get_firms_base_url(),
             "data_format": "json",
             "key_status": "configured" if config.get_firms_api_key() else "missing",
+            "timeout_seconds": config.get_firms_timeout_seconds(),
+            "max_results": config.get_firms_max_results(),
+            "max_age_hours": config.get_firms_max_age_hours(),
+            "default_area": config.get_firms_default_area(),
         }
 
     # ------------------------------------------------------------------ request
@@ -109,7 +119,7 @@ class FIRMSService:
         Standard-library only — no new HTTP dependency was required.
         """
         try:
-            with urllib.request.urlopen(url, timeout=30) as response:
+            with urllib.request.urlopen(url, timeout=config.get_firms_timeout_seconds()) as response:
                 payload = response.read()
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             # The request URL embeds the API key; scrub it from the error so
@@ -207,6 +217,178 @@ class FIRMSService:
             "already_existing": already_existing,
             "rejection_reasons": invalid[:20],
             "ingested_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+    # ------------------------------------------------------------ live reads
+    @staticmethod
+    def aoi_from_point(
+        latitude: float, longitude: float, radius_km: float
+    ) -> tuple:
+        """Bounding box (west,south,east,north) around a point + radius.
+
+        A small square is deliberately used (not a circle) because the FIRMS
+        area API only accepts a bbox; the exact radius filter is applied
+        downstream with the existing haversine utility.
+        """
+        delta_lat = radius_km / EARTH_RADIUS_KM * 180.0 / math.pi
+        cos_lat = max(abs(math.cos(math.radians(latitude))), 1e-6)
+        delta_lng = radius_km / (EARTH_RADIUS_KM * cos_lat) * 180.0 / math.pi
+        west = max(longitude - delta_lng, -180.0)
+        east = min(longitude + delta_lng, 180.0)
+        south = max(latitude - delta_lat, -90.0)
+        north = min(latitude + delta_lat, 90.0)
+        return west, south, east, north
+
+    @staticmethod
+    def _observation_payload(detection: FireDetection, product: str, retrieved_at: datetime) -> Dict[str, object]:
+        """Normalized camelCase observation with explicit age metadata.
+
+        Only fields FIRMS actually provides are present; anything the provider
+        omitted stays null (v3 project convention). `detected_at` is the
+        satellite observation (acquisition) time — `retrieved_at` (the API
+        retrieval time) is separate and both are always distinguishable.
+        """
+        payload = detection.model_dump(by_alias=True)
+        payload["product"] = product
+        age_hours = (retrieved_at - detection.detected_at).total_seconds() / 3600.0
+        payload["detectionAgeHours"] = round(age_hours, 3)
+        return payload
+
+    @staticmethod
+    async def fetch_live_observations(
+        west: Optional[float] = None,
+        south: Optional[float] = None,
+        east: Optional[float] = None,
+        north: Optional[float] = None,
+        source: str = "VIIRS_SNPP_NRT",
+        day_range: int = 1,
+        lat: Optional[float] = None,
+        lng: Optional[float] = None,
+        radius_km: Optional[float] = None,
+        max_age_hours: Optional[float] = None,
+        max_results: Optional[int] = None,
+    ) -> Dict[str, object]:
+        """Fetch live NASA FIRMS active-fire observations and normalize them.
+
+        The caller must already have validated the query shape; this method
+        applies the remaining safety boundaries deterministically:
+
+            - FIRMS must be enabled AND configured (else FIRMSConfigError → the
+              caller reports an honest UNAVAILABLE; no fabricated data).
+            - the area must be a valid bbox (geo.validate_bbox).
+            - a point + radius mode is supported: a square bbox is queried and
+              the exact radius filter reuses the existing haversine utility.
+            - observations older than max_age_hours are dropped and counted as
+              `staleOmitted`; they are never silently presented as current.
+            - at most `maxResults` observations are returned.
+
+        Returns a non-secret response dict:
+            status "ok" | observations[]; counts; product/source metadata;
+            retrievedAt (API retrieval time), timeWindow (query coverage) and
+            a notice clarifying what the data is (and is not).
+        """
+        if not config.firms_effective_enabled():
+            if not config.get_firms_enabled():
+                raise FIRMSConfigError(
+                    "NASA FIRMS integration is unavailable because FIRMS_ENABLED is off."
+                )
+            raise FIRMSConfigError(
+                "NASA FIRMS integration is unavailable because no API key is configured."
+            )
+        if source not in VALID_FIRMS_SOURCES:
+            raise FIRMSValidationError(f"Unsupported FIRMS source: {source}")
+        if not 1 <= day_range <= 5:
+            raise FIRMSValidationError("day_range must be between 1 and 5")
+
+        if lat is not None or lng is not None or radius_km is not None:
+            if lat is None or lng is None:
+                raise FIRMSValidationError("point mode requires both lat and lng")
+            if radius_km is None or radius_km <= 0:
+                raise FIRMSValidationError("point mode requires a positive radius_km")
+            west, south, east, north = FIRMSService.aoi_from_point(lat, lng, radius_km)
+        else:
+            if west is None or south is None or east is None or north is None:
+                area = config.get_firms_default_area()
+                try:
+                    west, south, east, north = (float(part.strip()) for part in area.split(","))
+                except (ValueError, AttributeError):
+                    raise FIRMSValidationError(f"invalid default area: {area!r}") from None
+        try:
+            validate_bbox(west, south, east, north)
+        except ValueError as exc:
+            raise FIRMSValidationError(str(exc)) from exc
+
+        area = f"{west},{south},{east},{north}"
+        retrieved_at = datetime.now(timezone.utc)
+        effective_max_age = float(max_age_hours if max_age_hours is not None else config.get_firms_max_age_hours())
+        effective_max_results = int(max_results if max_results is not None else config.get_firms_max_results())
+        if effective_max_age <= 0:
+            raise FIRMSValidationError("max_age_hours must be positive")
+        if effective_max_results <= 0:
+            raise FIRMSValidationError("max_results must be positive")
+
+        _, valid, invalid = await FIRMSService._fetch_and_normalize(
+            area=area, source=source, day_range=day_range
+        )
+        unique = FIRMSService.deduplicate(valid)
+
+        observations: List[Dict[str, object]] = []
+        stale_omitted = 0
+        spatially_filtered_out = 0
+        for detection in unique:
+            age_hours = (retrieved_at - detection.detected_at).total_seconds() / 3600.0
+            if abs(float(age_hours)) > effective_max_age:
+                stale_omitted += 1
+                continue
+            if lat is not None:
+                try:
+                    distance = haversine_km(lat, lng, detection.latitude, detection.longitude)
+                except ValueError:
+                    spatially_filtered_out += 1
+                    continue
+                if distance > radius_km:
+                    spatially_filtered_out += 1
+                    continue
+            observations.append(
+                FIRMSService._observation_payload(detection, source, retrieved_at)
+            )
+
+        return {
+            "status": "ok",
+            "provider": FIRMS_SOURCE,
+            "source": FIRMS_SOURCE,
+            "product": source,
+            "area": area,
+            "query": {
+                "west": west,
+                "south": south,
+                "east": east,
+                "north": north,
+                "lat": lat,
+                "lng": lng,
+                "radiusKm": radius_km,
+                "days": day_range,
+                "source": source,
+            },
+            "capability": FIRMSService.config_status(),
+            "retrievedAt": retrieved_at.isoformat(),
+            "timeWindow": {
+                "start": (retrieved_at - timedelta(days=day_range)).isoformat(),
+                "end": retrieved_at.isoformat(),
+            },
+            "maxAgeHours": effective_max_age,
+            "received": len(valid) + len(invalid),
+            "valid": len(valid),
+            "rejected": len(invalid),
+            "staleOmitted": stale_omitted,
+            "spatiallyFilteredOut": spatially_filtered_out,
+            "count": len(observations),
+            "observations": observations[:effective_max_results],
+            "notice": (
+                "NASA FIRMS reports active-fire observations near-real-time. "
+                "These are NOT official ground truth, not minute-by-minute "
+                "satellite imagery, and not an automatic incident/SMS/dispatch."
+            ),
         }
 
     # ------------------------------------------------------------------ parsing

@@ -15,6 +15,28 @@ load_dotenv()
 # https://firms.modaps.eosdis.nasa.gov/api/area/ (API v4, JSON format).
 DEFAULT_FIRMS_BASE_URL = "https://firms.modaps.eosdis.nasa.gov/api/area"
 
+# Bounded default area (west,south,east,north) matching the project's
+# geographic scope — Tamil Nadu, India. Keeps default live requests small and
+# safe. Configurable via FIRMS_DEFAULT_AREA.
+DEFAULT_FIRMS_AREA = "76.0,8.0,80.5,13.5"
+
+# FIRMS is a no-op unless a FIRMS_API_KEY is present. FIRMS_ENABLED is an
+# explicit kill-switch on top of that: only when both are on can the backend
+# issue live NASA requests. Default on, because without a key nothing fires.
+DEFAULT_FIRMS_ENABLED = True
+
+# Outbound FIRMS request timeout (seconds). Near-real-time provisioning can be
+# slow; 30s matches the service's original hardcoded timeout.
+DEFAULT_FIRMS_TIMEOUT_SECONDS = 30.0
+
+# Cap on observations returned by GET /firms/active-fires in one response.
+DEFAULT_FIRMS_MAX_RESULTS = 100
+
+# Observations older than this are treated as stale and omitted from live
+# responses / evidence. Matches the confirmation satellite max-age default so
+# the live FIRMS read and the confirmation policy stay consistent.
+DEFAULT_FIRMS_MAX_AGE_HOURS = 48.0
+
 # Spatial correlation proximity radius (fire → forest, in km). Configurable
 # via FIRE_FOREST_CORRELATION_RADIUS_KM; a fire beyond this radius from every
 # forest zone is classified OUTSIDE_PROXIMITY (not a forest-adjacent event).
@@ -151,6 +173,69 @@ def get_firms_base_url() -> str:
 def firms_configured() -> bool:
     """True when a FIRMS API key is available in the environment."""
     return get_firms_api_key() is not None
+
+
+def get_firms_enabled() -> bool:
+    """True unless FIRMS_ENABLED explicitly disables live NASA requests.
+
+    Defaults to on: with no API key the service is still a no-op, so the
+    default cannot cause live traffic. The literal value `true`/`1`/`yes`/`on`
+    (case-insensitive) enables; `false`/`0`/`no`/`off` disables.
+    """
+    raw = (os.getenv("FIRMS_ENABLED") or "").strip().lower()
+    if raw in ("false", "0", "no", "off"):
+        return False
+    if raw in ("true", "1", "yes", "on"):
+        return True
+    return DEFAULT_FIRMS_ENABLED
+
+
+def firms_effective_enabled() -> bool:
+    """True only when FIRMS is both enabled AND an API key is configured.
+
+    This is the gate every live request path uses. A disabled service or a
+    missing key produces an honest UNAVAILABLE — never fabricated data.
+    """
+    return get_firms_enabled() and get_firms_api_key() is not None
+
+
+def get_firms_timeout_seconds() -> float:
+    """Outbound FIRMS request timeout in seconds (FIRMS_TIMEOUT_SECONDS)."""
+    try:
+        value = float((os.getenv("FIRMS_TIMEOUT_SECONDS") or "").strip())
+        if value > 0:
+            return value
+    except ValueError:
+        pass
+    return DEFAULT_FIRMS_TIMEOUT_SECONDS
+
+
+def get_firms_max_results() -> int:
+    """Maximum FIRMS observations returned per live response."""
+    try:
+        value = int((os.getenv("FIRMS_MAX_RESULTS") or "").strip())
+        if value > 0:
+            return value
+    except ValueError:
+        pass
+    return DEFAULT_FIRMS_MAX_RESULTS
+
+
+def get_firms_max_age_hours() -> float:
+    """Stale-age threshold (hours) for live FIRMS observations."""
+    try:
+        value = float((os.getenv("FIRMS_MAX_AGE_HOURS") or "").strip())
+        if value > 0:
+            return value
+    except ValueError:
+        pass
+    return DEFAULT_FIRMS_MAX_AGE_HOURS
+
+
+def get_firms_default_area() -> str:
+    """Default FIRMS area bbox string (west,south,east,north) — Tamil Nadu."""
+    area = (os.getenv("FIRMS_DEFAULT_AREA") or "").strip()
+    return area or DEFAULT_FIRMS_AREA
 
 
 def get_image_verification_model_name() -> Optional[str]:

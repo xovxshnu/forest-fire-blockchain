@@ -111,6 +111,32 @@ export async function getNearbyFires({ lat, lng, radiusKm = 50, limit } = {}) {
   return handleResponse(res);
 }
 
+// ---- Live NASA FIRMS (near-real-time active-fire observations) ------------
+// Point query keeps requests small: a bbox is derived server-side and exact
+// radius filtering reuses the geo utilities. The response is never fabricated
+// when FIRMS is unavailable — the backend returns status "unavailable".
+
+export async function getFirmsActiveFires({ west, south, east, north, lat, lng, radiusKm, days = 1, source } = {}) {
+  const params = new URLSearchParams();
+  if (west !== undefined && west !== null) params.set('west', String(west));
+  if (south !== undefined && south !== null) params.set('south', String(south));
+  if (east !== undefined && east !== null) params.set('east', String(east));
+  if (north !== undefined && north !== null) params.set('north', String(north));
+  if (lat !== undefined && lat !== null) params.set('lat', String(lat));
+  if (lng !== undefined && lng !== null) params.set('lng', String(lng));
+  if (radiusKm !== undefined && radiusKm !== null) params.set('radius_km', String(radiusKm));
+  if (days !== undefined) params.set('days', String(days));
+  if (source) params.set('source', source);
+  const qs = params.toString();
+  const res = await fetch(`${BASE_URL}/firms/active-fires${qs ? `?${qs}` : ''}`);
+  return handleResponse(res);
+}
+
+export async function getFirmsCapability() {
+  const res = await fetch(`${BASE_URL}/firms/capability`);
+  return handleResponse(res);
+}
+
 // ---- Fire→forest spatial correlation (read-only, computed on demand) ----
 
 export async function getFireCorrelation(fireId) {

@@ -31,6 +31,29 @@ def validate_coordinates(latitude: float, longitude: float) -> None:
         raise ValueError(f"longitude out of range: {longitude}")
 
 
+def validate_bbox(
+    west: float, south: float, east: float, north: float
+) -> None:
+    """Validate a FIRMS-style bounding box (west,south,east,north).
+
+    Raises ValueError when any coordinate is out of range or the box is
+    inverted (west >= east or south >= north). Longitude is the first axis,
+    matching the FIRMS area API and the project's persisted GeoJSON order.
+    """
+    lats = (south, north)
+    lngs = (west, east)
+    for latitude in lats:
+        if not -90.0 <= latitude <= 90.0:
+            raise ValueError(f"latitude out of range: {latitude}")
+    for longitude in lngs:
+        if not -180.0 <= longitude <= 180.0:
+            raise ValueError(f"longitude out of range: {longitude}")
+    if not west < east:
+        raise ValueError(f"west must be less than east: west={west}, east={east}")
+    if not south < north:
+        raise ValueError(f"south must be less than north: south={south}, north={north}")
+
+
 # ---------------------------------------------------------------------------
 # Line-segment geometry (Phase 8 — road risk / closure recommendation).
 #

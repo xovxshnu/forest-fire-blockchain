@@ -16,7 +16,7 @@ import {
   getFires,
   getActiveIncidents,
   getCitizenReportImageVerification,
-  getNearbyFires,
+  getFirmsActiveFires,
   confirmFire,
   predictSpread,
   evaluateGeofence,
@@ -175,13 +175,13 @@ export default function EmergencyIntelligence() {
     if (!sourceCtx) return
     setSatelliteList({ loading: true, error: null, data: null })
     try {
-      const data = await getNearbyFires({
+      const data = await getFirmsActiveFires({
         lat: sourceCtx.lat,
         lng: sourceCtx.lng,
         radiusKm: 25,
-        limit: 20,
+        days: 2,
       })
-      setSatelliteList({ loading: false, error: null, data: Array.isArray(data) ? data : [] })
+      setSatelliteList({ loading: false, error: null, data })
     } catch (err) {
       setSatelliteList({ loading: false, error: `Satellite detections unavailable: ${err.message}`, data: null })
     }
@@ -197,7 +197,7 @@ export default function EmergencyIntelligence() {
       latitude: sourceCtx.lat,
       longitude: sourceCtx.lng,
       eventTime,
-      useDatabaseSatellites: true,
+      useLiveFirms: true,
       satelliteRadiusKm: 25,
       freshnessHours: 6,
       satelliteMaxAgeHours: 48,
@@ -205,16 +205,13 @@ export default function EmergencyIntelligence() {
     if (imageVerification.data && imageVerification.data.status) {
       payload.cnnResult = imageVerification.data
     }
-    if (Array.isArray(satelliteList.data) && satelliteList.data.length > 0) {
-      payload.satelliteDetections = satelliteList.data.slice(0, 25)
-    }
     try {
       const data = await confirmFire(payload)
       setConfirmation({ loading: false, error: null, data })
     } catch (err) {
       setConfirmation({ loading: false, error: `Confirmation unavailable: ${err.message}`, data: null })
     }
-  }, [sourceCtx, eventTime, imageVerification.data, satelliteList.data])
+  }, [sourceCtx, eventTime, imageVerification.data])
 
   const runSpread = useCallback(async () => {
     if (!sourceCtx) {
@@ -446,31 +443,60 @@ export default function EmergencyIntelligence() {
             {!imageVerification.data && (
               <>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm text-forest-muted">List satellite detections near the source for live FIRMS/VIIRS evidence.</p>
-                  <RunButton onClick={runSatelliteList} loading={satelliteList.loading} disabled={!sourceCtx} label="List detections" />
+                  <p className="text-sm text-forest-muted">Fetch live NASA FIRMS active-fire observations near the source (near-real-time, not official ground truth).</p>
+                  <RunButton onClick={runSatelliteList} loading={satelliteList.loading} disabled={!sourceCtx} label="Fetch live FIRMS" />
                 </div>
-                {satelliteList.data && (
-                  <div className="overflow-x-auto rounded-lg border border-forest-border bg-white">
-                    <table className="w-full text-left text-sm">
-                      <thead className="bg-forest-soft/40 text-[10px] font-mono uppercase tracking-wide text-forest-muted">
-                        <tr>
-                          <th className="px-3 py-2">Fire</th>
-                          <th className="px-3 py-2">Lat / Lng</th>
-                          <th className="px-3 py-2">Confidence</th>
-                          <th className="px-3 py-2">Source</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {satelliteList.data.map((fire) => (
-                          <tr key={fire.fireId} className="border-t border-forest-border/60">
-                            <td className="px-3 py-1.5 font-medium text-forest-text">{fire.fireId}</td>
-                            <td className="px-3 py-1.5 font-mono text-xs text-forest-muted">{fire.latitude.toFixed(4)}, {fire.longitude.toFixed(4)}</td>
-                            <td className="px-3 py-1.5 text-forest-muted">{fire.confidence || '—'}</td>
-                            <td className="px-3 py-1.5 text-forest-muted">{fire.satellite ? `${fire.satellite} (${fire.instrument || 'VIIRS'})` : fire.source}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                {satelliteList.data?.status === 'ok' && (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span data-testid="live-firms-badge" className="inline-flex items-center rounded-full bg-risk-critical px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-white">LIVE</span>
+                      <span className="text-xs text-forest-muted">
+                        {satelliteList.data.product} · {satelliteList.data.count} observation{(satelliteList.data.count || 0) === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                    {(satelliteList.data.staleOmitted > 0 || satelliteList.data.spatiallyFilteredOut > 0) && (
+                      <p className="text-xs text-forest-muted">
+                        omitted {satelliteList.data.staleOmitted} stale · {satelliteList.data.spatiallyFilteredOut} outside radius
+                      </p>
+                    )}
+                    {satelliteList.data.observations?.length > 0 && (
+                      <div className="overflow-x-auto rounded-lg border border-forest-border bg-white">
+                        <table className="w-full text-left text-sm">
+                          <thead className="bg-forest-soft/40 text-[10px] font-mono uppercase tracking-wide text-forest-muted">
+                            <tr>
+                              <th className="px-3 py-2">Fire</th>
+                              <th className="px-3 py-2">Lat / Lng</th>
+                              <th className="px-3 py-2">Detected</th>
+                              <th className="px-3 py-2">Confidence</th>
+                              <th className="px-3 py-2">Source</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {satelliteList.data.observations.map((fire) => (
+                              <tr key={fire.fireId} className="border-t border-forest-border/60">
+                                <td className="px-3 py-1.5 font-medium text-forest-text">{fire.fireId}</td>
+                                <td className="px-3 py-1.5 font-mono text-xs text-forest-muted">
+                                  {Number(fire.latitude).toFixed(4)}, {Number(fire.longitude).toFixed(4)}
+                                </td>
+                                <td className="px-3 py-1.5 font-mono text-xs text-forest-muted">
+                                  {fire.detectedAt ? String(fire.detectedAt).slice(0, 16) : '—'}
+                                </td>
+                                <td className="px-3 py-1.5 text-forest-muted">{fire.confidence || '—'}</td>
+                                <td className="px-3 py-1.5 text-forest-muted">{fire.satellite ? `${fire.satellite} (${fire.instrument || 'VIIRS'})` : fire.product || fire.source}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    <p className="text-xs text-forest-muted">{satelliteList.data.notice}</p>
+                  </div>
+                )}
+                {satelliteList.data?.status === 'unavailable' && (
+                  <div className="rounded-lg border border-risk-critical/30 bg-risk-critical/5 p-3 text-sm text-forest-text">
+                    <p className="font-semibold text-risk-critical">FIRMS unavailable</p>
+                    <p className="mt-1 text-xs text-forest-muted">{satelliteList.data.reason}</p>
+                    {satelliteList.data.notice && <p className="mt-1 text-xs text-forest-muted">{satelliteList.data.notice}</p>}
                   </div>
                 )}
               </>

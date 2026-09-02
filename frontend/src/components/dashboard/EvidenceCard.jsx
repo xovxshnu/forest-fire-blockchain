@@ -6,6 +6,9 @@ function EvidenceBlock({ title, data, emptyLabel }) {
     <div className="rounded-lg border border-forest-border bg-white p-3">
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[10px] font-mono uppercase tracking-wide text-forest-muted">{title}</p>
+        {data?.live && (
+          <span data-testid="live-firms-badge" className="inline-flex items-center rounded-full bg-risk-critical px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-white">LIVE</span>
+        )}
         {data?.status && <StatusPill status={data.status} tone="muted" />}
       </div>
       {!data ? (
@@ -30,6 +33,16 @@ function EvidenceBlock({ title, data, emptyLabel }) {
           )}
           {data.hotspotsConsidered != null && (
             <p>Hotspots considered <span className="font-semibold">{data.hotspotsConsidered}</span></p>
+          )}
+          {data.product && <p className="font-mono text-xs text-forest-muted">product {data.product}</p>}
+          {data.retrievedAt && (
+            <p className="font-mono text-xs text-forest-muted">retrieved {new Date(data.retrievedAt).toISOString()}</p>
+          )}
+          {data.staleOmitted != null && data.staleOmitted > 0 && (
+            <p className="text-xs text-forest-muted">stale omitted: {data.staleOmitted}</p>
+          )}
+          {data.spatiallyFilteredOut != null && data.spatiallyFilteredOut > 0 && (
+            <p className="text-xs text-forest-muted">outside radius: {data.spatiallyFilteredOut}</p>
           )}
           {data.nearestDistanceKm != null && (
             <p>Nearest hotspot <span className="font-semibold">{fmtKm(data.nearestDistanceKm)}</span></p>
