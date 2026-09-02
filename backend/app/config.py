@@ -313,3 +313,75 @@ def ethereum_broadcast_enabled() -> bool:
     if not ethereum_dry_run_enabled():
         return True
     return False
+
+
+# ---------------------------------------------------------------------------
+# SMS alerting (Phase 6 — targeted SMS safety alerts).
+#
+# Safety-first defaults: SMS is DISABLED unless SMS_ENABLED=true, and even when
+# enabled it runs in DRY-RUN unless SMS_DRY_RUN=false. No SMS is ever sent
+# accidentally. All provider credentials come ONLY from environment variables;
+# nothing is hardcoded and nothing is committed.
+# ---------------------------------------------------------------------------
+
+DEFAULT_SMS_PROVIDER = "dryrun"
+DEFAULT_SMS_DRY_RUN = True
+DEFAULT_SMS_ENABLED = False
+# Max recipients per POST /sms/notify call (endpoint rate limit); high enough
+# for a hackathon registry, low enough to bound blast radius.
+DEFAULT_SMS_MAX_RECIPIENTS = 200
+
+
+def sms_enabled() -> bool:
+    """True only when SMS is explicitly enabled (SMS_ENABLED=true)."""
+    return (os.getenv("SMS_ENABLED") or "").strip().lower() == "true"
+
+
+def sms_dry_run() -> bool:
+    """True (default) when SMS should be simulated, not actually delivered.
+
+    The fail-safe rule mirrors Ethereum dry-run: only the literal value
+    `false` (case-insensitive) turns dry-run OFF and permits real delivery.
+    """
+    raw = (os.getenv("SMS_DRY_RUN") or "").strip().lower()
+    return raw != "false"
+
+
+def sms_provider() -> str:
+    """SMS provider name; defaults to the built-in 'dryrun' provider."""
+    return (os.getenv("SMS_PROVIDER") or "").strip() or DEFAULT_SMS_PROVIDER
+
+
+def sms_api_key() -> Optional[str]:
+    """SMS provider API key from the environment, or None if unset.
+
+    Read lazily and never logged or cached beyond the call. Never expose it
+    outside the backend process.
+    """
+    key = os.getenv("SMS_PROVIDER_API_KEY")
+    return key.strip() if key and key.strip() else None
+
+
+def sms_sender() -> Optional[str]:
+    """SMS sender/reply ID from the environment, or None if unset."""
+    value = (os.getenv("SMS_PROVIDER_SENDER") or "").strip()
+    return value or None
+
+
+def sms_base_url() -> Optional[str]:
+    """Optional custom SMS provider endpoint URL (defaults to provider default)."""
+    value = (os.getenv("SMS_PROVIDER_BASE_URL") or "").strip()
+    return value or None
+
+
+def sms_max_recipients() -> int:
+    """Per-request ceiling on the number of recipients processed once."""
+    raw = (os.getenv("SMS_MAX_RECIPIENTS") or "").strip()
+    if raw:
+        try:
+            value = int(raw)
+        except ValueError:
+            value = 0
+        if value > 0:
+            return value
+    return DEFAULT_SMS_MAX_RECIPIENTS
