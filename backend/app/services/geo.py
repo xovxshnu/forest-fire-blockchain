@@ -6,6 +6,7 @@ response resource intelligence engine. Behavior is identical to the original
 implementation (mean Earth radius 6371.0088 km).
 """
 import math
+from typing import List
 
 EARTH_RADIUS_KM = 6371.0088
 

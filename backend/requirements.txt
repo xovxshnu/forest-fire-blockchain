@@ -7,7 +7,8 @@ pymongo>=4.0.0
 python-dotenv>=1.0.0
 pandas
 joblib
-scikit-learn
+# Must match the version the saved risk model was trained with (1.10 breaks predict)
+scikit-learn==1.9.0
 # Ethereum broadcast integration (validated version pinned; do not change)
 web3==7.16.0
 
