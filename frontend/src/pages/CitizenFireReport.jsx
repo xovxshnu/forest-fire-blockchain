@@ -10,6 +10,7 @@
 import { useState, useRef, useMemo } from 'react'
 import * as api from '../services/api'
 
+const DEMO = import.meta.env.VITE_DEMO === '1'
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
@@ -164,7 +165,9 @@ export default function CitizenFireReport() {
           ✓
         </div>
         <h1 className="mt-5 font-display text-2xl font-bold">REPORT RECEIVED</h1>
-        <p className="mt-1 text-sm text-forest-muted">Your report has been received for review.</p>
+        <p className="mt-1 text-sm text-forest-muted">
+          {DEMO ? 'Demo only: saved in this browser. Nobody was notified.' : 'Your report has been received for review.'}
+        </p>
 
         <dl className="mt-6 w-full max-w-sm rounded-2xl border border-forest-border bg-white p-5 text-left shadow-sm">
           <div className="flex items-center justify-between">
@@ -386,7 +389,9 @@ export default function CitizenFireReport() {
       </button>
 
       <p className="mt-4 pb-4 text-center text-[11px] leading-relaxed text-forest-muted">
-        Your location and any image are sent only when you submit. No account is needed.
+        {DEMO
+          ? 'Demo only: nothing leaves your browser and nobody is notified. For a real fire, call your local emergency number.'
+          : 'Your location and any image are sent only when you submit. No account is needed.'}
       </p>
     </form>
   )

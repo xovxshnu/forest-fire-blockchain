@@ -3,6 +3,8 @@ import { NavLink } from 'react-router-dom'
 import forestBg from '../assets/sidebar-forest.png'
 import { getAlerts } from '../services/api'
 
+const DEMO = import.meta.env.VITE_DEMO === '1'
+
 const links = [
   { 
     to: '/', 
@@ -190,7 +192,7 @@ export default function Sidebar({ isOpen, onClose }) {
         <div className="relative z-10 p-4 border-t border-emerald-800/40 bg-[#052E16]/80 backdrop-blur-sm">
           <div className="flex items-center gap-2 text-xs text-emerald-200/70 font-mono">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>SYSTEM MONITORING ONLINE</span>
+            <span>{DEMO ? 'DEMO: SAMPLE DATA' : 'SYSTEM MONITORING ONLINE'}</span>
           </div>
         </div>
       </aside>

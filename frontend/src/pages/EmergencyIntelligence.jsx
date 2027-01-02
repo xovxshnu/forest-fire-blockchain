@@ -34,6 +34,7 @@ import {
 // live map pages. This dashboard renders only geometry a backend response
 // actually supplied (selected source point + spread danger-zone polygon).
 
+const DEMO = import.meta.env.VITE_DEMO === '1'
 const EMPTY = { loading: false, error: null, data: null }
 
 const VEGETATION_OPTIONS = ['', 'Dry', 'Very Dry', 'Moderate', 'Moist']
@@ -418,8 +419,9 @@ export default function EmergencyIntelligence() {
       <header className="mb-6 rounded-2xl border border-forest-border bg-white p-4 shadow-sm sm:p-5">
         <h2 className="font-display text-lg font-semibold text-forest-text sm:text-xl">Emergency Intelligence Dashboard</h2>
         <p className="mt-1 text-xs text-forest-muted sm:text-sm">
-          End-to-end demonstration of the live backend pipeline. Every value below is returned by a real API;
-          predictions are never shown as confirmed fires, recommendations never as official orders.
+          {DEMO
+            ? 'Demo: the results below are recorded from the real backend for the sample citizen report. Nothing is sent or dispatched, and the ledger check runs in your browser.'
+            : 'End-to-end demonstration of the live backend pipeline. Every value below is returned by a real API; predictions are never shown as confirmed fires, recommendations never as official orders.'}
         </p>
         <div className="mt-3">
           <Workflow steps={workflowSteps} />

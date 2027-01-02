@@ -740,7 +740,9 @@ export default function ForestMap({ heightClass = 'h-[70vh]', minHeight = 420, f
           </p>
           {firesOverlay && (
             <p className="mt-1 text-[10px] leading-tight text-forest-muted">
-              Satellite fires shown from NASA FIRMS detections, presented read-only.
+              {import.meta.env.VITE_DEMO === '1'
+                ? 'Live NASA FIRMS data is not available in the demo.'
+                : 'Satellite fires shown from NASA FIRMS detections, presented read-only.'}
             </p>
           )}
           {unitsOverlay && (

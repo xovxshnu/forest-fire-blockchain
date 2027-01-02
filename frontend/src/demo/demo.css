@@ -1,0 +1,3 @@
+/* Static demo build: keep content and bottom sheets clear of the banner. */
+html.demo body { padding-bottom: 2.75rem; }
+html.demo .fixed.bottom-0 { bottom: 2.75rem; }

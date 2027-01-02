@@ -9,6 +9,8 @@ import CitizenFireReport from './CitizenFireReport'
 import IncidentAssignmentPanel from '../components/IncidentAssignmentPanel'
 import { getCitizenReports, getCitizenReport, getCitizenReportIntelligence, analyzeCitizenReport, citizenReportImageUrl } from '../services/api'
 
+const DEMO = import.meta.env.VITE_DEMO === '1'
+
 const STATUSES = [
   { key: null, label: 'All' },
   { key: 'NEW', label: 'New' },
@@ -314,7 +316,7 @@ export default function CitizenReports() {
               disabled={analyzing === selected.reportId}
               className="mt-2.5 w-full rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {analyzing === selected.reportId ? 'Analyzing…' : 'Analyze Against Live Systems'}
+              {analyzing === selected.reportId ? 'Analyzing…' : DEMO ? 'Analyze (recorded sample)' : 'Analyze Against Live Systems'}
             </button>
             {analyzeError && (
               <p className="mt-2 text-[11px] text-risk-critical">{analyzeError}</p>

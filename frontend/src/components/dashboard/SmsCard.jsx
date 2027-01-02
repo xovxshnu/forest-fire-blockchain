@@ -3,6 +3,8 @@ import StatusPill from './StatusPill'
 // SMS step — rendered from /sms/notify. Dry-run status is shown verbatim with
 // a prominent demonstration warning; only masked recipient identifiers are
 // ever displayed (the backend never returns raw numbers).
+const DEMO = import.meta.env.VITE_DEMO === '1'
+
 export default function SmsCard({ result }) {
   if (!result) return null
 
@@ -24,6 +26,10 @@ export default function SmsCard({ result }) {
         <StatusPill status={`provider ${result.provider}`} tone="muted" />
       </div>
 
+      {DEMO && (
+        <p className="text-sm font-semibold text-forest-text">Demo: no SMS was sent to anyone.</p>
+      )}
+
       <p className="text-xs text-forest-muted">
         This alert, if sent, would be a demonstration / non-government notification, not an official authority message.
       </p>
@@ -32,7 +38,7 @@ export default function SmsCard({ result }) {
         {[
           ['Evaluated', result.totalEvaluated],
           ['Eligible recipients', result.eligibleRecipients],
-          ['Sent (or simulated)', result.sentCount],
+          [DEMO ? 'Simulated, not sent' : 'Sent (or simulated)', result.sentCount],
           ['Skipped', result.skippedCount],
           ['Failed', result.failedCount],
           ['Duplicates', result.duplicateCount],

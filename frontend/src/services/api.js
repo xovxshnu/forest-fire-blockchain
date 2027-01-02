@@ -5,9 +5,15 @@
 // The localhost fallback is DEV-only so a production `dist` does not contain
 // http://localhost:8000. Production builds MUST set VITE_API_URL.
 const DEV_BASE_URL = 'http://localhost:8000';
-const BASE_URL = (
+const BASE_URL = import.meta.env.VITE_DEMO === '1' ? '' : (
   import.meta.env.VITE_API_URL || (import.meta.env.DEV ? DEV_BASE_URL : '')
 ).replace(/\/$/, '');
+
+// Static demo build (VITE_DEMO=1): every request below is answered in the
+// browser by src/demo, never over the network.
+const fetch = import.meta.env.VITE_DEMO === '1'
+  ? async (url, options) => (await import('../demo/demoFetch.js')).demoFetch(url, options)
+  : (...args) => globalThis.fetch(...args);
 
 async function handleResponse(res) {
   if (!res.ok) {
@@ -283,6 +289,8 @@ export async function getCitizenReport(reportId) {
 // Resolve a stored report's relative imageUrl to an absolute URL for <img>.
 export function citizenReportImageUrl(report) {
   if (!report || !report.imageUrl) return null;
+  // The demo's image URLs are already browser URLs (bundled asset or blob).
+  if (import.meta.env.VITE_DEMO === '1') return report.imageUrl;
   if (/^https?:\/\//i.test(report.imageUrl)) return report.imageUrl;
   return `${BASE_URL}${report.imageUrl.startsWith('/') ? report.imageUrl : `/${report.imageUrl}`}`;
 }

@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
 import { getBlockchainRecords, getBlockchainVerification } from '../services/api';
+import TamperPanel from '../demo/TamperPanel';
+
+const DEMO = import.meta.env.VITE_DEMO === '1';
 
 const HashDisplay = ({ label, hash }) => {
   if (!hash) return null;
@@ -22,6 +25,7 @@ export default function BlockchainRecords() {
   const [records, setRecords] = useState([]);
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -39,7 +43,7 @@ export default function BlockchainRecords() {
       }
     };
     fetchData();
-  }, []);
+  }, [revision]);
 
   const linkedChain = records.filter(r => r.index !== null).sort((a, b) => b.index - a.index);
   const legacyRecords = records.filter(r => r.index === null);
@@ -50,9 +54,11 @@ export default function BlockchainRecords() {
     <div className="max-w-6xl mx-auto space-y-8">
       <header>
         <h1 className="text-3xl font-bold text-ink">Blockchain Audit Trail</h1>
-        <p className="mt-1 text-ash">Immutable AI prediction records verified through local SHA-256 hashing and Ethereum Sepolia.</p>
+        <p className="mt-1 text-ash">{DEMO ? 'AI prediction records, hash-linked and verified with SHA-256 in your browser.' : 'Immutable AI prediction records verified through local SHA-256 hashing and Ethereum Sepolia.'}</p>
       </header>
       
+      {DEMO && <TamperPanel onChange={() => setRevision((r) => r + 1)} />}
+
       {/* Integrity Status */}
       <section className={`p-6 rounded-xl border ${status?.valid ? 'border-risk-low bg-risk-low/10' : 'border-risk-critical bg-risk-critical/10'}`}>
         <h2 className="text-sm font-bold text-ink mb-1 uppercase tracking-wider">System Integrity</h2>
@@ -126,7 +132,7 @@ export default function BlockchainRecords() {
                   </div>
                 ) : (
                   <div className="mt-6 p-4 rounded-lg border border-line bg-panel2 text-xs text-ash">
-                    Ethereum metadata unavailable
+                    {DEMO ? 'Ethereum Sepolia: not available in the demo' : 'Ethereum metadata unavailable'}
                   </div>
                 )}
               </div>
