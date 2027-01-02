@@ -1,0 +1,4 @@
+# SPA fallback: every client route (including /report-fire) must serve index.html.
+# Used by hosts that honor Netlify-style redirects. Other static hosts need an
+# equivalent rewrite of /* → /index.html.
+/*    /index.html   200
